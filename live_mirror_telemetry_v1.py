@@ -53,6 +53,15 @@ def observe_decision(*, instance_id, decision_key, strategy_key, timeframe,
         pass
 
 
+def observe_instruction(*,instance_id,decision_key,timeframe,evidence):
+    """Nonblocking exact model inputs for rule audit; never execution authority."""
+    try:
+        _enqueue("instruction:"+str(instance_id)+":"+str(evidence["strategy"])+":"+str(timeframe)+":"+str(decision_key),
+                 instance_id,decision_key,"INSTRUCTION",dict(evidence,timeframe=str(timeframe)))
+    except Exception:
+        pass
+
+
 def observe_submission(*, instance_id, decision_key, request_key, side, amount,
                        action, actual, expected):
     try:
