@@ -13,7 +13,7 @@ def load_evidence(*,trader_id,key,start,end,db_path="pricegauger.db"):
             WHERE trader_id=? AND strategy_key=? AND quote_at>=? AND quote_at<=?
             ORDER BY quote_at LIMIT 4001""",(str(trader_id),key,utc(start).isoformat(),utc(end).isoformat())).fetchall()
         executions=db.execute("""SELECT executed_at,action,side,amount,inventory_before,inventory_after,
-            account_id,broker_order_id
+            account_id,broker_order_id,request_key
             FROM autotrader_v3_execution_events WHERE instance_id=? AND uic=4912 AND asset_type='CfdOnIndex'
             AND executed_at>=? AND executed_at<=? ORDER BY executed_at LIMIT 4001""",
             (str(trader_id),utc(start).isoformat(),utc(end).isoformat())).fetchall()
@@ -37,9 +37,27 @@ def load_evidence(*,trader_id,key,start,end,db_path="pricegauger.db"):
         fills={(str(r["account_id"]),str(r["broker_order_id"])):dict(r) for r in rows}
     except Exception:
         pass
-    return tuple(dict(r) for r in signals),attach_archived_fills(executions,fills),dict(state) if state else None
+    # Submission telemetry carries the actual decision identity. Do not
+    # attribute an order to today's strategy simply because the account matches.
+    tags={}
+    try:
+        with connect(db_path) as db:
+            links=db.execute("""SELECT e.request_key,t.decision_key
+                FROM autotrader_v3_execution_events e
+                JOIN pg_live_mirror_trace_v1 t ON t.event_key=('submission:' || e.request_key)
+                AND t.instance_id=e.instance_id AND t.event_type='SUBMIT'
+                WHERE e.instance_id=? AND e.uic=4912 AND e.asset_type='CfdOnIndex'
+                AND e.executed_at>=? AND e.executed_at<=? LIMIT 4001""",
+                (str(trader_id),utc(start).isoformat(),utc(end).isoformat())).fetchall()
+        if len(links)>4000:raise ValueError("submission limit")
+        for row in links:
+            d=str(row["decision_key"])
+            tags[str(row["request_key"])]=d.split(":",2)[1] if d.startswith("tick:") else "OTHER_STRATEGY"
+    except Exception:
+        tags={}
+    return tuple(dict(r) for r in signals),attach_archived_fills(executions,fills,tags),dict(state) if state else None
 
-def attach_archived_fills(executions,fills):
+def attach_archived_fills(executions,fills,tags=None):
     out=[]
     for row in executions:
         event=dict(row)
@@ -50,6 +68,7 @@ def attach_archived_fills(executions,fills):
         # Internal identifiers are used only to join the records.
         event.pop("account_id",None)
         event.pop("broker_order_id",None)
+        event["strategy_key"]=(tags or {}).get(str(event.pop("request_key",None)))
         out.append(event)
     return tuple(out)
 
