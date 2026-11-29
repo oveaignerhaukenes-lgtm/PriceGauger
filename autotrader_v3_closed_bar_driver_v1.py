@@ -90,6 +90,7 @@ class ClosedBarDecisionV3:
     decision_key: str
     decision: MacdTrailingDecisionV3 | MacdHistogramDecisionV3 | MacdStochDecisionV3 | MacdStochV2DecisionV3
     is_new: bool
+    instruction: dict | None = None
 
 
 def _ensure_closed_bar_driver_schema_uncached_v3(db_path: str = "pricegauger.db") -> None:
@@ -352,7 +353,26 @@ def evaluate_closed_bar_once_v3(*, trader_id: str, observation: MacdObservationV
                     updated_at=excluded.updated_at""",
                 (trader_id,bar_time,peak_transition.state.phase,
                  peak_transition.state.reference,now))
-    return ClosedBarDecisionV3(f"{trader_id}|{bar_time}",decision,True)
+    instruction=None
+    # Evidence only: actual inputs of this decision, not today's configuration.
+    # No additional calculation or DB/broker call on the execution path.
+    if strategy_key==FLIP_KEY or strategy_key in ALL_SPLIT_KEYS_V3:
+        try:
+            instruction=dict(strategy=strategy_key,bar_time=bar_time,
+                closed_at=getattr(observation,"closed_at",observation.bar_time).isoformat(),
+                macd=float(observation.macd),signal=float(observation.signal),
+                previous_spread=None if previous is None else float(previous.spread),
+                previous_target=float(target),raw=float(decision.target.amount),
+                action=str(decision.action),reason=str(decision.reason),
+                tranche=float(config.tranche),max_inventory=float(config.max_inventory),
+                deadband=float(config.deadband),
+                regime_minutes=int(regime_timeframe_minutes),exit_minutes=int(exit_timeframe_minutes),
+                source_count=len(source_bars),
+                source_first=str(source_bars[0].bar_time) if source_bars else None,
+                source_last=str(source_bars[-1].bar_time) if source_bars else None)
+        except Exception:
+            instruction=None
+    return ClosedBarDecisionV3(f"{trader_id}|{bar_time}",decision,True,instruction)
 
 
 __all__=["ClosedBarDecisionV3","align_closed_bar_target_v3","ensure_closed_bar_driver_schema_v3","evaluate_closed_bar_once_v3"]
