@@ -18,7 +18,7 @@ def render_report(label,sim,live,*,tolerance,complete=False):
     result=compare_trades(sim.trades,live.trades,tolerance_s=tolerance)
     st.markdown("**"+label+"**")
     a,b,c,d=st.columns(4)
-    a.metric("Koherens",pct(result.score))
+    a.metric("Observert koherens",pct(result.score))
     b.metric("SIM / LIVE",f"{result.sim_count} / {result.live_count}")
     c.metric("Treff",len(result.matches))
     d.metric("Antallssamsvar",pct(result.count_agreement))
@@ -30,13 +30,15 @@ def render_report(label,sim,live,*,tolerance,complete=False):
     evidence_complete=complete and not (sim.boundary or live.boundary or sim.invalid or live.invalid)
     code=status(result,complete=evidence_complete)
     if code=="BELOW_THRESHOLD":
-        st.error("Under 98 % av fullførte handler innen valgt toleranse.")
+        st.error("Observert delutvalg under 98 % innen valgt toleranse. Manglende evidens kan påvirke scoren; ikke et endelig estimat.")
     elif code=="PASS":
         st.success("Numerisk test bestått. Ingen automatisk LIVE-godkjenning.")
     elif code=="NO_TRADES":
         st.info("Ingen fullførte sammenlignbare handler. Ikke en bestått test.")
     else:
         st.warning("Ikke validert: "+("for lite utvalg" if code=="SMALL_SAMPLE" else "ufullstendig eller ikke dokumentert historisk evidens")+".")
+    if not evidence_complete:
+        st.caption("Ufullstendig evidens: score og timing gjelder bare observerte, sammenlignbare handler. Ikke bevis for at manglende arkivdata er reelle handelsavvik.")
     st.caption(f"Grense-/uferdige handler SIM/LIVE: {sim.boundary}/{live.boundary}. Ugyldige eller uattribuerte hendelser: {sim.invalid}/{live.invalid}.")
     with st.expander(label+" · detaljert avvik"):
         rows=[dict(status="TREFF",sim_entry=stamp(m.sim.entry),live_entry=stamp(m.live.entry),
@@ -50,7 +52,7 @@ def render_report(label,sim,live,*,tolerance,complete=False):
 
 def render_coherence(*,trader_id,key,side,start,end,trace,report,root):
     from autotrader_ic14_coherence_v1 import Pairing
-    st.caption("Koherens = én-til-én-treff på begge ender / størst antall fullførte handler. Ikke Pearson-korrelasjon. Minstekrav 98 %, minst 50 handler i begge serier for et validert resultat. Grensehandler må avklares separat.")
+    st.caption("Koherens = én-til-én-treff på begge ender / størst antall fullførte handler. Ikke Pearson-korrelasjon. Minstekrav 98 %; foreslått minst 50 handler i begge serier på tvers av flere vinduer før en senere validering. Denne fanen undersøker ett vindu. Grensehandler må avklares separat.")
     st.caption(f"Valgt intervall (Oslo): {stamp(start)} – {stamp(end)}. Dagens lagrede parametre, ikke dokumentert historisk konfigurasjon eller modelltilstand.")
     tol=st.slider("Timingtoleranse per entry og exit (s)",0,30,5,step=1,key=root+":coherence-tolerance")
     if not st.toggle("Beregn koherens · lagret konfigurasjon",key=root+":coherence-run"):
@@ -75,5 +77,6 @@ def render_coherence(*,trader_id,key,side,start,end,trace,report,root):
                   report.incomplete+int(report.carry_in),report.skipped)
     st.caption(f"SIM bruker den valgte PAPER-forsinkelsen. Dekning av BBO: {pct(report.coverage)}. Ufullstendige/utelatte PAPER-handler vises, aldri skjult i et godkjent resultat.")
     render_report("2 · PAPER-fills mot brokeravstemming (ikke fill-tid)",paper,rec,tolerance=tol)
+    st.caption("Utførelsesutvalget avgrenses etter tidspunkt for brokeravstemming; faktiske fill-tider kan ligge rett utenfor vinduet.")
     render_report("3 · PAPER-fills mot arkiverte Saxo FinalFill",paper,fills,tolerance=tol)
     st.warning("Historisk sammenligning er diagnostikk. Det finnes ikke dokumentert felles starttilstand/parameterhistorikk og fullstendig gjennomføringslogg for dette vinduet. Ingen score her gir LIVE-fullmakt.")
