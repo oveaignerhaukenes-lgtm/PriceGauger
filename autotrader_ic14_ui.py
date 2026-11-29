@@ -155,7 +155,7 @@ def render_ic14(trader_id,key,*,prefix):
     with view_col:
         st.markdown("**Visning**")
         minutes=st.selectbox("Periode (min)",[1,2,3,5,15,30,60],index=4,key=root+":minutes")
-        back=st.number_input("Minutter tilbake",min_value=0,max_value=1440,value=0,step=1,key=root+":back-min")
+        back=st.number_input("Minutter tilbake",min_value=0,max_value=10080,value=0,step=1,key=root+":back-min")
         arms=st.checkbox("Begge entry-armer",key=root+":arms")
         details=st.checkbox("Full tegnforklaring",key=root+":legend")
         original=st.checkbox("Original entry-grense",key=root+":original")
@@ -163,7 +163,7 @@ def render_ic14(trader_id,key,*,prefix):
         free_gain=st.slider("Fri Gain (punkter)",-200.,200.,0.,step=.5,key=root+":free-gain") if research else None
         if research:st.warning("Kun eksperiment. Lagring er sperret.")
     cost_slot=st.container()
-    main_tab,entry_tab,exit_tab,atr_tab,ind_tab,auto_tab,cost_tab=st.tabs(["Mixer","Entry","Hold / Exit","ATR","Indikatorer","Auto","Kostnader"])
+    main_tab,entry_tab,exit_tab,atr_tab,ind_tab,auto_tab,cost_tab,coherence_tab=st.tabs(["Mixer","Entry","Hold / Exit","ATR","Indikatorer","Auto","Kostnader","Koherens"])
     delay=cost_tab.slider("Antatt utførelsesforsinkelse per side (s)",0.,10.,3.,step=1.,key=root+":cost-delay")
     extra=cost_tab.number_input("Ekstra rundturkostnad (indekspoeng)",min_value=0.,max_value=100.,value=0.,step=.5,key=root+":cost-extra")
     cost_tab.caption("Spread måles ved hypotetiske utførelser, ikke fra en fast sats. Ekstra kostnad kan inkludere slippage/gebyrer som ikke er innebygd i bid/ask.")
@@ -324,6 +324,17 @@ def render_ic14(trader_id,key,*,prefix):
             st.warning("Grafen viser et utkast/research, ikke de lagrede LIVE-parametrene.")
         else:
             st.caption("Grafen bruker nå lagrede parametre. Historiske LIVE-parametre er ikke dokumentert av dette.")
+        with coherence_tab:
+            if st.checkbox("Åpne koherensanalyse",key=root+":coherence-open"):
+                try:
+                    from autotrader_ic14_coherence_ui_v1 import render_coherence
+                    saved_full=full_trace if not research and values==saved else preview(quotes,config_v14(cfg.side,saved))
+                    saved_report=report if not research and values==saved else estimate_costs(
+                        quotes,saved_full,side=cfg.side,start=start,end=end_window,delay_s=delay,extra_points=extra)
+                    render_coherence(trader_id=trader_id,key=key,side=cfg.side,start=start,end=end_window,
+                                     trace=saved_full,report=saved_report,root=root)
+                except Exception as exc:
+                    st.warning("Koherensanalyse utilgjengelig: "+type(exc).__name__)
         if st.toggle("Sammenlign med LIVE · samme tidsvindu",key=root+":live-audit"):
             try:
                 from autotrader_ic14_live_comparison_v1 import load_evidence,compare_signals
