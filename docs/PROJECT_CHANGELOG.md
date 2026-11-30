@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `d49ec9aa6dad3d04be552897226c0387caeb1fd8`
+Latest tracked main commit: `3b3a75601d02e9a70c4c9791711fb436609d5034`
 
 ## Recent main commits
 
+- 2026-11-30 [`3b3a75601d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/3b3a75601d02e9a70c4c9791711fb436609d5034) — PAPER: Momentum Catcher v0.1 and historical regime-veto calibration (#901)
 - 2026-11-29 [`d49ec9aa6d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/d49ec9aa6dad3d04be552897226c0387caeb1fd8) — IC14: read-only trade coherence tab, 98% one-to-one threshold (#899)
 - 2026-11-27 [`498ba86ef7`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/498ba86ef76bdaf6133fb6fbefd7bcdfc0b6f5de) — IC14: compare saved settings with historical worker signals in identical time window (#898)
 - 2026-11-27 [`2881f0721a`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/2881f0721ae86711fd7b08924de22e844190a266) — Native TradingView navigation for Signal Studio and compact V3 inspection (#897)
@@ -46,6 +47,5 @@ Latest tracked main commit: `d49ec9aa6dad3d04be552897226c0387caeb1fd8`
 - 2026-11-18 [`184bb9cb72`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/184bb9cb72691a32f18bcb52d964a90cb67d091b) — Measure V3 PostgreSQL query, transaction, and full cycle P99 (#858)
 - 2026-11-18 [`8fc1ddb007`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/8fc1ddb007768cb6b19f64990809abcec94af65d) — Bound and reuse PostgreSQL connections for V3 account tasks; measure tail latency (#857)
 - 2026-11-18 [`ba8ef958b5`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/ba8ef958b5b70f1d4605d863ec48517b30f8c06f) — V3: reject expired impulse entries before Saxo cost/precheck calls (#856)
-- 2026-11-18 [`7e08d7539a`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/7e08d7539a7ba1c0d90ae4a84bea5f57443e915d) — Measure V3 LIVE time spent per phase without extra broker calls (#855)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
