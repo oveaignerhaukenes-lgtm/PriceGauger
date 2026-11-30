@@ -1,5 +1,15 @@
 # PriceGauger handoff
 
+## Current handoff — 30 November 2026
+
+Read the **2026-11-30 checkpoint at the top of [PROJECT_STATE.md](../PROJECT_STATE.md)** first. It is authoritative for the current IC v1.4 work; the v2 architecture below is retained as historical/design context.
+
+- Production web/worker: `bc0e8a5bed26cefd2f3acf27aac9a20b25c3759f` SUCCESS verified, includes #896–#899. The Koherens tab is deployed, not yet validated on historical trades. 98% trade coherence is a proposed minimum for representativeness; 100% deterministic decision agreement is expected for identical inputs/state. Never infer a passed test from missing data.
+- Operator halted IC14 LIVE tests. Do not reactivate or alter strategies/settings. Compare actual 27 Nov data through the read-only UI; no direct production SQL access in chat. The urgent-exit predominance is evidence to investigate, not a mandate to change the exit rules.
+- LIVE instruction meter is observational only. MACD crossover was an example, not a universal requirement. Branch `feat/live-instruction-coherence` (last known `28eef89720143c5276bea4f74e0146b385cd5922`) contains partial telemetry instrumentation only; unmerged, undeployed, CI not verified. Work stopped at operator request. Before resuming, inspect fresh main/branch, preserve existing early-entry/exit behavior, establish evidence coverage and separate instruction fidelity from execution. Report anomalies and discuss them before modifications.
+- Next: measure historical SIM/worker/reconciliation/fill coherence; identify first divergence and missing provenance; propose generic per-active-strategy meter, then discuss shared replay/MIRROR/LIVE state architecture. IC v1.5 (#895), evolutionary expansion and Asymmetric Hedge Lab remain research backlog. No further strategy optimization or activation before evidence and operator review.
+- Use `PROJECT_STATE.md`, actual code/tests, GitHub CI and Railway deployment checks for continuity. This handoff does not grant order authority.
+
 ## PriceGauger v2 — active architecture
 
 PriceGauger v1 is frozen at commit `443e144275407670230397f36aa6a9ea1bc56ba2` and preserved on branch `archive/v1-final`.
