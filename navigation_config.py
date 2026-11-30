@@ -15,6 +15,7 @@ PAGE_GROUPS: dict[str, tuple[dict[str, Any], ...]] = {
         {"page": "pages/0_IC14_Control.py", "title": "Signal Studio", "icon": "🎛️", "url_path": "Signal_Studio"},
         {"page": "pages/0_Markedsfilter.py", "title": "Markedsfilter", "icon": "🚦", "url_path": "Markedsfilter"},
         {"page": "pages/0_Autodesk.py", "title": "Autodesk", "icon": "🧠", "url_path": "Autodesk"},
+        {"page": "pages/0_AutoTrader_V4.py", "title": "AutoTrader V4 · Strategier", "icon": "🧪", "url_path": "AutoTrader_V4"},
     ),
     "Analyse": (
         {"page": "pages/0_Kontostatistikk.py", "title": "Kontostatistikk", "icon": "💰", "url_path": "Kontostatistikk"},
