@@ -17,7 +17,20 @@ def render_frozen_market_research():
     now=datetime.now(timezone.utc)
     today=now.astimezone(OSLO).date()
     day=st.date_input("Siste dato",today,max_value=today,key="frozen:day")
-    count=st.slider("Antall kalenderdager",1,7,1,key="frozen:days")
+    count=st.slider("Antall kalenderdager",1,30,1,key="frozen:days")
+    if st.button("Sjekk tilgjengelig sekundhistorikk",key="frozen:coverage"):
+        try:
+            with connect("pricegauger.db") as db:
+                earliest=db.execute("""SELECT quote_at FROM lsim_hyper_quotes_1s WHERE provider_uic=4912 AND asset_type=\'CfdOnIndex\' ORDER BY quote_at ASC LIMIT 1""").fetchone()
+                latest=db.execute("""SELECT quote_at FROM lsim_hyper_quotes_1s WHERE provider_uic=4912 AND asset_type=\'CfdOnIndex\' ORDER BY quote_at DESC LIMIT 1""").fetchone()
+            st.session_state["frozen:coverage_result"]=(str(earliest["quote_at"]) if earliest else None,str(latest["quote_at"]) if latest else None)
+        except Exception as exc:
+            st.session_state.pop("frozen:coverage_result",None)
+            st.error("Historikk kunne ikke leses: "+type(exc).__name__)
+    if "frozen:coverage_result" in st.session_state:
+        first,last=st.session_state["frozen:coverage_result"]
+        st.write({"første_lagrede_BBO":first,"siste_lagrede_BBO":last})
+        st.caption("Ytterpunktene beviser ikke kontinuerlig dekning; per-dag-tall rapporteres ved kjøring.")
     delay=st.selectbox("Forsinkelse etter signal (sek)",[300,5,10,15],key="frozen:delay",
                        help="300s ligner diagnostikkens neste 5m-prøve. 5–15s er et annet eksekusjonsscenario.")
     cost=st.number_input("Ekstra kostnad per rundtur (indekspoeng)",min_value=0.,value=2.,step=.5,key="frozen:cost")
@@ -28,7 +41,8 @@ def render_frozen_market_research():
     if st.button("Kjør / oppdater med lagret BBO",key="frozen:run"):
         all_rows=[];coverage=[]
         try:
-            for d in (day-timedelta(days=i) for i in range(count-1,-1,-1)):
+            progress=st.progress(0.,text="Leser én avgrenset dag om gangen")
+            for index,d in enumerate(day-timedelta(days=i) for i in range(count-1,-1,-1)):
                 start,_,_,end=boundaries(d)
                 asof=min(now,end)
                 with connect("pricegauger.db") as db:
@@ -43,6 +57,7 @@ def render_frozen_market_research():
                 all_rows.extend(result)
                 coverage.append(dict(dato=str(d),rå_quotes=len(rows),gyldige_quotes=len(quotes),
                                      seneste_quote=quotes[-1].at if quotes else None))
+                progress.progress((index+1)/count,text=f"{index+1}/{count} dager")
             st.session_state["frozen:result"]=(all_rows,coverage,now,delay,cost,offset,day,count)
         except Exception as exc:
             st.session_state.pop("frozen:result",None)
