@@ -2,6 +2,11 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-01 · Temporary Tech100 regime observation calibration
+
+- Operator requested approximately half as many regime vetoes to observe existing strategies, not optimized profitability. Read-only production PostgreSQL probe of 475 unique A/B SIDEWAYS OPEN/ADD vetoes Nov23–30 reproduced all 475 from stored completed canonical bars (exact Saxo 4912/CfdOnIndex, internal instrument_id=7). ER60 .04 with unchanged ER30 .42 would permit 239/475 (50.3%; 143/308 LONG, 96/167 SHORT; Nov30 94/159; prior 145/316) according to saved aligned-direction policies. Historical reconstructed prices may be backfilled; this is not realized trading P/L or future veto-rate guarantee. Probe removed.
+- Change scoped to canonical instrument_id=7 in shared classifier (UI/LIVE/mirror); default ER60 .32 for other instruments, ER30 .42, conflict check, UNKNOWN behavior, manual STOP, authority, account/strategy selection, arming, position sizing and CLOSE/REDUCE unchanged. No order submitted by this change. Threshold .04 is a weak trend observation experiment, reversible by restoring constant .32; not a validated risk/profit filter. Applies to Tech100 classification across its strategies; research baselines remain unchanged. CI and deployment must be verified before calling effective.
+
 ## 2026-11-30 · Market Reversal v0.1 · four frozen directional models (PAPER)
 
 - User objective: stable modest positive net return (1% over time, horizon unspecified) before greater return; mechanical models first, dynamic regime weighting deferred. Discovery and five-day validation in PR #901 comments: one-day 11.6m pairs plus targeted triples overfit; broad November 2–27 market screening used 693 nonoverlapping ~5m BBO windows, 497 features, 10/5/5 chronological split. M-S30 was positive on all 20 days before extra stress cost, 235 hypothetical trades, +575.01 points on last 5 days; M-L15-US, M-S15, M-L30 secondary candidates. Not account return, not V3 signal replay. Final five days had previously been examined in separate veto research.
