@@ -2,6 +2,11 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-11-30 · Momentum Catcher v0.1 and retrospective regime-veto research (PAPER only)
+
+- Isolated branch `research/momentum-catcher-v01-20261130`: `momentum_catcher_paper_v01.py`, `momentum_catcher_research_ui_v01.py`, tests, two research modes within existing Signal Studio. Separate LONG/FLAT and SHORT/FLAT; IC14 entry engine with 15/30s arms, 5s attack, 30s cooldown, unchanged baseline spread/relative impulse gates. Uses 61 consecutive completed canonical 1m closes, at least three fully completed adverse legs in the last hour. Mean adverse-leg depth sets trailing exit, refreshed only at favorable extremes (not widened during drawdown); gap exit independent. BULL for LONG, BEAR for SHORT, optional SIDEWAYS scenario; UNKNOWN blocks entry. No LIVE catalogue/worker/account/setting/order changes. PAPER cost preview uses genuine historical bid/ask and configurable assumed delay, excludes incomplete/skipped trades. Signal replay is not fill-aware LIVE validation.
+- Retrospective analysis queries unique actual regime-block events for the exact Tech100 instrument (OPEN/ADD) and evaluates independent hypothetical executable-side BBO returns after 5/15/30/60 minutes. Predeclared ER threshold scenarios .32/.42, .20/.30, .10/.20, no optimization or policy change. Overlapping counterfactuals are not aggregate portfolio P/L and not actual V3 exits. Missing quote endpoints remain unknown. Direct production SQL unavailable from chat; no empirical results asserted. Next: use UI for actual Nov 30 evidence, then separate inventory-aware V3 replay and chronological holdout before choosing a filter. Existing live strategies and arming untouched. CI/deploy not yet verified at authorship.
+
 ## 2026-11-23 · Impulse Catcher: sideveis arbeidsdeling (PAPER, PR #878)
 
 - **Faktisk loggfunn:** 22.11 kl. 23:00–23:21 UTC viste Railway V3 `SIGNAL_TRACE` for IC v1.3 9 LONG-signaler/11 LONG-FLAT og 9 SHORT-signaler/8 SHORT-FLAT. De hyppige FLAT-beslutningene oppgav `IMPULSE_EXHAUSTED`. Dette er modellbeslutninger, **ikke** antall avstemte Saxo-fills eller dokumentert P/L, men bekrefter hyppige mikroutganger i brukerens tidsvindu.
