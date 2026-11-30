@@ -16,6 +16,21 @@ from database import connect, run_postgres_schema_once_v1
 STATES_V1 = ("BULL", "BEAR", "SIDEWAYS")
 MODES_V1 = ("OFF", "SHADOW", "LIVE")
 
+# Temporary operator-requested observation calibration, exact canonical
+# Tech100 instrument in the production registry (Saxo 4912 / CfdOnIndex).
+# Other instruments, 30m provisional and opposing-trend checks stay unchanged.
+TECH100_OBSERVATION_INSTRUMENT_ID = 7
+TECH100_OBSERVATION_ER60 = 0.04
+DEFAULT_ER60 = 0.32
+
+def regime_er60_v1(bars) -> float:
+    """Use the calibrated threshold only for the verified canonical instrument."""
+    return (TECH100_OBSERVATION_ER60
+            if bars and all(getattr(b, "instrument_id", None) == TECH100_OBSERVATION_INSTRUMENT_ID
+                            for b in bars)
+            else DEFAULT_ER60)
+
+
 
 @dataclass(frozen=True, slots=True)
 class RegimePolicyV1:
@@ -148,10 +163,14 @@ def classify_regime_v1(bars, *, now: datetime) -> tuple[str, str]:
     short = _trend(closes[-31:], 0.42)
     if len(closes) < 61:
         return short, "Foreløpig 30m-prisretning"
-    long = _trend(closes[-61:], 0.32)
+    threshold = regime_er60_v1(tail)
+    long = _trend(closes[-61:], threshold)
     if long in ("BULL", "BEAR") and short in ("BULL", "BEAR") and long != short:
         return "SIDEWAYS", "30m og 60m er i konflikt"
-    return long, "60m-prisretning med 30m mottrendkontroll"
+    evidence = "60m-prisretning med 30m mottrendkontroll"
+    if threshold != DEFAULT_ER60:
+        evidence += f"; observasjonsgrense ER60={threshold:.2f}"
+    return long, evidence
 
 
 def decide_regime_entry_v1(policy: RegimePolicyV1, *, state: str,

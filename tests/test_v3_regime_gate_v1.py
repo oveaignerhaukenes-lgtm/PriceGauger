@@ -62,6 +62,18 @@ class TestRegimeGateV1(unittest.TestCase):
             bars([-4] * 30 + [1] * 30), now=CLOCK)
         self.assertEqual((state, evidence), ("SIDEWAYS", "30m og 60m er i konflikt"))
 
+    def test_observation_calibration_is_exact_instrument_scoped(self):
+        changes = [10, -8] * 30
+        self.assertEqual(gate.classify_regime_v1(bars(changes, instrument_id=7), now=CLOCK)[0], "BULL")
+        self.assertEqual(gate.classify_regime_v1(bars(changes, instrument_id=4912), now=CLOCK)[0], "SIDEWAYS")
+        self.assertEqual(gate.classify_regime_v1(bars(changes, instrument_id=42), now=CLOCK)[0], "SIDEWAYS")
+        self.assertEqual(gate.classify_regime_v1(bars(changes[:30], instrument_id=7), now=CLOCK)[0], "SIDEWAYS")
+        self.assertEqual(gate.classify_regime_v1(bars([-4] * 30 + [1] * 30, instrument_id=7), now=CLOCK)[0], "SIDEWAYS")
+        self.assertEqual(gate.classify_regime_v1(bars([2, -2] * 30, instrument_id=7), now=CLOCK)[0], "SIDEWAYS")
+        self.assertEqual(gate.classify_regime_v1(bars(changes, instrument_id=7)[:-1], now=CLOCK)[0], "UNKNOWN")
+        mixed = bars(changes, instrument_id=7)[:-1] + bars(changes, instrument_id=42)[-1:]
+        self.assertEqual(gate.regime_er60_v1(mixed), gate.DEFAULT_ER60)
+
     def test_sideways_is_not_unknown(self):
         state, _ = gate.classify_regime_v1(bars([2, -2] * 30), now=CLOCK)
         self.assertEqual(state, "SIDEWAYS")
