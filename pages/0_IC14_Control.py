@@ -52,7 +52,7 @@ variant=st.selectbox("IC v1.4 variant",keys,index=keys.index(current) if current
     key="ic14:studio:variant:"+selected)
 if variant!=current:
     st.info("Du redigerer en ikke-valgt variant. Lagring her endrer kun dens egne parametere, ikke hvilken strategi som er aktiv.")
-mode=st.radio("Arbeidsflate",["IC v1.4 · kontroll","IC v1.5 · signal-lab (eksperiment)","Momentum Catcher v0.1 · PAPER","Regimeveto · historisk analyse"],horizontal=True)
+mode=st.radio("Arbeidsflate",["IC v1.4 · kontroll","IC v1.5 · signal-lab (eksperiment)","Momentum Catcher v0.1 · PAPER","Regimeveto · historisk analyse","Market Reversal v0.1 · PAPER"],horizontal=True)
 if mode=="IC v1.4 · kontroll":
     render_ic14(selected,variant,prefix="ic14-studio")
 elif mode=="Momentum Catcher v0.1 · PAPER":
@@ -61,6 +61,9 @@ elif mode=="Momentum Catcher v0.1 · PAPER":
 elif mode=="Regimeveto · historisk analyse":
     from momentum_catcher_research_ui_v01 import render_veto_research
     render_veto_research(by_id[selected].instrument_id)
+elif mode=="Market Reversal v0.1 · PAPER":
+    from frozen_market_strategies_ui_v01 import render_frozen_market_research
+    render_frozen_market_research()
 else:
     from signal_dsp_lab_ui_v1 import render_signal_dsp_lab
     st.caption("Forskningsflate for fremtidig IC v1.5. Sidechain fra andre markeder og LIVE-ruting er ikke implementert.")
