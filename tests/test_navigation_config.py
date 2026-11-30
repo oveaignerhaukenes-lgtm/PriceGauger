@@ -23,7 +23,7 @@ def test_overview_is_the_only_default_page() -> None:
 
 
 def test_tradingdesk_and_autodesk_are_prominent_top_level_operational_pages() -> None:
-    assert [page["title"] for page in PAGE_GROUPS[""]] == ["Oversikt", "TradingDesk", "Live Chart", "Markedsrytme", "Markedsmodeller", "AutoTrader V3", "Signal Studio", "Markedsfilter", "Autodesk"]
+    assert [page["title"] for page in PAGE_GROUPS[""]] == ["Oversikt", "TradingDesk", "Live Chart", "Markedsrytme", "Markedsmodeller", "AutoTrader V3", "Signal Studio", "Markedsfilter", "Autodesk", "AutoTrader V4 · Strategier"]
     trading_desk = PAGE_GROUPS[""][1]
     live_chart = PAGE_GROUPS[""][2]
     markedsrytme = PAGE_GROUPS[""][3]
@@ -48,6 +48,10 @@ def test_tradingdesk_and_autodesk_are_prominent_top_level_operational_pages() ->
     assert autotrader_v3["url_path"] == "AutoTrader_V3"
     assert autodesk["page"] == "pages/0_Autodesk.py"
     assert autodesk["url_path"] == "Autodesk"
+    v4 = PAGE_GROUPS[""][9]
+    assert v4["page"] == "pages/0_AutoTrader_V4.py"
+    assert v4["url_path"] == "AutoTrader_V4"
+    assert not v4.get("default", False)
     assert not trading_desk.get("default", False)
     assert not autodesk.get("default", False)
 
