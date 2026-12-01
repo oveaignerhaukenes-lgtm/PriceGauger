@@ -19,15 +19,19 @@ class GateConfig:
     threshold: float = 2.0
     winners: int = 2
     mode: str = "AUTO"
+    require_reference_flat: bool = True
+    loss_episode_veto: bool = True
 
     def __post_init__(self):
-        for key, low, high in (("window",5,120),("attack",1,60),("release",1,60),
-                               ("hold",0,120),("winners",1,10)):
+        for key, low, high in (("window",2,120),("attack",1,60),("release",1,60),
+                               ("hold",0,120),("winners",0,10)):
             value=getattr(self,key)
             if type(value) is not int or not low<=value<=high:
                 raise ValueError("invalid "+key)
         if not isfinite(self.threshold) or self.threshold<0:
             raise ValueError("invalid threshold")
+        if type(self.require_reference_flat) is not bool or type(self.loss_episode_veto) is not bool:
+            raise ValueError("invalid evidence policy")
         if self.mode not in ("AUTO","OPEN","CLOSED"):
             raise ValueError("invalid gate mode")
 
@@ -125,7 +129,8 @@ def gate_trace(marks,config):
             reason="WARMUP"
         else:
             favorable=net>config.threshold and wins>=config.winners
-            adverse=net < -config.threshold or sum(n<0 for _,n in list(episodes)[-3:])>=2
+            adverse=net < -config.threshold or (config.loss_episode_veto and
+                sum(n<0 for _,n in list(episodes)[-3:])>=2)
             # Conflict cannot qualify as favorable.
             favorable=favorable and not adverse
             positive=(positive or m.at) if favorable else None
@@ -143,20 +148,22 @@ def gate_trace(marks,config):
         out.append(GateMark(m.at,allowed,not bool(m.lots),net,wins,losses,reason))
     return tuple(out)
 
-def expansion_allowed(trace,at,position,target):
+def expansion_allowed(trace,at,position,target,*,require_reference_flat=True):
     """Only fresh own decisions; never chase an already open virtual episode."""
     if abs(target)<=abs(position)+1e-9 or target*position<0:
         return True
     mark=trace.get(at)
-    return bool(mark and mark.allowed and (position or mark.reference_flat))
+    return bool(mark and mark.allowed and (position or mark.reference_flat or not require_reference_flat))
 
-def compare(*,bars,costs,strategy_key,timeframe,regime_timeframe,exit_timeframe,config,reference=None):
+def compare(*,bars,costs,strategy_key,timeframe,regime_timeframe,exit_timeframe,config,reference=None,decision_cache=None):
     args=dict(bars=bars,costs=costs,strategy_key=strategy_key,timeframe=timeframe,
               regime_timeframe=regime_timeframe,exit_timeframe=exit_timeframe)
-    reference=reference if reference is not None else replay_v3_strategy_v2(**args)
+    reference=reference if reference is not None else replay_v3_strategy_v2(**args,decision_cache=decision_cache)
     trace=gate_trace(reference_marks(reference,costs),config)
     by_time={m.at:m for m in trace}
-    filtered=replay_v3_strategy_v2(**args,entry_gate=lambda at,p,t:expansion_allowed(by_time,at,p,t))
+    filtered=replay_v3_strategy_v2(**args,decision_cache=decision_cache,
+        entry_gate=lambda at,p,t:expansion_allowed(by_time,at,p,t,
+            require_reference_flat=config.require_reference_flat))
     return reference,filtered,trace
 
 # Predeclared exploration grid, not optimized settings or operator preferences.
@@ -164,3 +171,15 @@ EXPLORATORY_CONFIGS=tuple(GateConfig(window=w,attack=a,release=r,hold=h,threshol
     for w,a,r,h,t,n in ((10,2,2,0,0.,1),(20,3,2,5,0.,1),(20,5,3,5,2.,2),
                          (30,5,2,10,5.,2),(30,10,5,5,2.,2),(45,5,5,10,5.,2),
                          (45,10,3,0,0.,1),(60,10,5,15,5.,3)))
+
+# Matched causal minute-scale candidates. No selected winner or fitted thresholds.
+# Pair each strict no-chase candidate with independent fresh entry permission;
+# both run the pure strategy again on their own actual PAPER inventory.
+MINUTE_CONFIGS=tuple(GateConfig(window=w,attack=a,release=r,hold=h,
+    threshold=t,winners=n,require_reference_flat=flat,loss_episode_veto=bool(n))
+    for w,a,r,h,t,n in ((2,2,2,0,0.,0),(5,2,2,0,0.,0),
+                         (10,2,2,5,2.,0),(15,5,2,5,2.,0),
+                         (20,5,5,10,2.,0),(30,5,5,10,5.,0),
+                         (45,10,5,20,5.,0),(60,10,10,30,5.,0),
+                         (20,3,2,5,0.,1),(30,5,3,10,2.,2))
+    for flat in (True,False))
