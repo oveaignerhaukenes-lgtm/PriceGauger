@@ -4,9 +4,12 @@ import unittest
 
 from phase_resonance_gate_v01 import (
     GateConfig, ReferenceMark, gate_trace, expansion_allowed, reference_marks,
-    EXPLORATORY_CONFIGS,
+    EXPLORATORY_CONFIGS, MINUTE_CONFIGS, compare,
 )
-from strategy_lab_v2_replay import ReplayCostsV2
+from strategy_lab_v2_replay import ReplayCostsV2, replay_v3_strategy_v2
+from phase_resonance_batch_v01 import CLOCKS, run_day, summarize
+from autotrader_v3_macd_stoch_v21_split_v3 import LONG_KEY_V3_PRICE_HIST, SHORT_KEY_V3_PRICE_HIST
+from math import sin
 
 START=datetime(2026,11,30,tzinfo=timezone.utc)
 
@@ -66,4 +69,62 @@ class PhaseGateTest(unittest.TestCase):
         self.assertEqual(len(EXPLORATORY_CONFIGS),8)
         with self.assertRaises(ValueError):gate_trace(marks([1,2])[::-1],GateConfig())
 
+
+    def test_mark_to_market_attack_can_open_without_completed_trades(self):
+        cfg=GateConfig(window=2,attack=2,release=2,hold=0,threshold=1.,
+                       winners=0,require_reference_flat=False,loss_episode_veto=False)
+        series=[ReferenceMark(START+timedelta(minutes=i),v,1.)
+                for i,v in enumerate((0,1,2,4,6,8,10,8,5,1,-2,-6))]
+        trace=gate_trace(series,cfg)
+        self.assertFalse(trace[3].allowed)
+        self.assertTrue(trace[4].allowed)
+        self.assertFalse(trace[-1].allowed)
+        self.assertTrue(expansion_allowed({trace[4].at:trace[4]},trace[4].at,0,1,
+                                         require_reference_flat=False))
+        self.assertFalse(expansion_allowed({trace[4].at:trace[4]},trace[4].at,0,1))
+        for i in range(1,len(series)+1):
+            self.assertEqual(gate_trace(series[:i],cfg),trace[:i])
+
+    def test_minute_grid_contains_paired_entry_policies(self):
+        self.assertEqual(len(MINUTE_CONFIGS),20)
+        self.assertEqual({c.window for c in MINUTE_CONFIGS},{2,5,10,15,20,30,45,60})
+        self.assertTrue(any(c.winners==0 for c in MINUTE_CONFIGS))
+        self.assertEqual(CLOCKS,("2m","3m","5m","10m","15m","30m","1h"))
+
+    def test_independent_pure_replays_and_cache_match(self):
+        # Synthetic fixture exercises genuine V3 decisions, not market performance.
+        bars=[]
+        for i in range(240):
+            t=START+timedelta(hours=9,minutes=i)
+            p=26000+100*sin(i/14)+i*.4
+            bars.append(SimpleNamespace(bar_time=t.isoformat(),market_name="Tech100",
+                        open=p-.3,high=p+1,low=p-1,close=p,volume=1.))
+        bars=tuple(bars)
+        costs=ReplayCostsV2(1.,4.,0.,0.,lot_step=1.,max_lots=3.,starting_nav_nok=1e6)
+        for key in (LONG_KEY_V3_PRICE_HIST,SHORT_KEY_V3_PRICE_HIST):
+            args=dict(bars=bars,costs=costs,strategy_key=key,timeframe="2m",
+                      regime_timeframe="2m",exit_timeframe="2m")
+            plain=replay_v3_strategy_v2(**args)
+            cache={}
+            ref,opened,_=compare(**args,config=GateConfig(mode="OPEN"),decision_cache=cache)
+            self.assertEqual(ref,plain)
+            self.assertEqual(opened,plain)
+            _,closed,_=compare(**args,config=GateConfig(mode="CLOSED"),
+                                reference=ref,decision_cache=cache)
+            self.assertEqual(closed.trades,0)
+            cfg=MINUTE_CONFIGS[1]
+            _,cached,trace=compare(**args,config=cfg,reference=ref,decision_cache=cache)
+            _,uncached,other=compare(**args,config=cfg,reference=ref)
+            self.assertEqual(cached,uncached)
+            self.assertEqual(trace,other)
+            with self.assertRaises(ValueError):
+                replay_v3_strategy_v2(**{**args,"timeframe":"3m"},decision_cache=cache)
+            daily=run_day(**args,day=START.date(),configs=(cfg,))
+            self.assertEqual(len(daily),1)
+            self.assertTrue(daily[0]["partial"])
+            self.assertEqual(len(summarize(daily)),1)
+            empty={**daily[0],"entries":0,"base_entries":5}
+            self.assertFalse(summarize([empty])[0]["eligible"])
+
 if __name__=="__main__":unittest.main()
+
