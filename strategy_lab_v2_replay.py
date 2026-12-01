@@ -272,7 +272,7 @@ def _call_strategy(key,target,obs,prev,bars,source,peak_state,config,market,regi
 
 def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                           timeframe:str="2m",regime_timeframe:str="30m",
-                          exit_timeframe:str="2m")->ReplayResultV2:
+                          exit_timeframe:str="2m",entry_gate=None)->ReplayResultV2:
     """Full replay, no SQL. An order from candle T fills at T+1m OPEN only.
 
     A reversal first closes at the next open. Re-entry cannot fill before a
@@ -389,8 +389,18 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                         exit_minutes=PERIODS[exit_timeframe])
                     target=max(-max_lots,min(max_lots,float(decision.target.amount)))
                     sig=str(decision.action)
+                    reason=decision.reason
+                    # Research-only optional entry gate; never intercept exits.
+                    # Restore the target to executed inventory on a denied expansion,
+                    # so later decisions cannot accumulate phantom exposure.
+                    if (entry_gate is not None and abs(target)>abs(position)+1e-9
+                            and not target*position<0
+                            and not entry_gate(closed, position, target)):
+                        target=position
+                        sig="PHASE_GATE_VETO"
+                        reason="PAPER phase gate: " + str(reason)
                     if abs(target-position)>1e-9:
-                        pending=(target,decision.reason)
+                        pending=(target,reason)
                     else:pending=None
                     previous_obs=obs
             peak=max(peak,nav)
