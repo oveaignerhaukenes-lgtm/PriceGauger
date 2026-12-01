@@ -272,7 +272,7 @@ def _call_strategy(key,target,obs,prev,bars,source,peak_state,config,market,regi
 
 def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                           timeframe:str="2m",regime_timeframe:str="30m",
-                          exit_timeframe:str="2m",entry_gate=None)->ReplayResultV2:
+                          exit_timeframe:str="2m",entry_gate=None,decision_cache=None)->ReplayResultV2:
     """Full replay, no SQL. An order from candle T fills at T+1m OPEN only.
 
     A reversal first closes at the next open. Re-entry cannot fill before a
@@ -290,6 +290,16 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
         raise ValueError("PriceTrend and SMA baseline require complete 2m signals")
     if strategy_key in MICRO_TIMING and timeframe!="1m":
         raise ValueError("Price, rhythm and fractal microstructure strategies require 1m signal")
+    if decision_cache is not None:
+        # Cache only pure one-sided V3 decisions, within this exact replay context.
+        # Previous observations and price evidence are deterministic per cutoff.
+        if strategy_key not in (LONG_KEY_V3_PRICE_HIST, SHORT_KEY_V3_PRICE_HIST):
+            raise ValueError("decision cache only supports pure price-hist V3")
+        identity=(strategy_key,timeframe,regime_timeframe,exit_timeframe,costs)
+        if "_context" not in decision_cache:
+            decision_cache["_context"]=(bars,identity)
+        elif decision_cache["_context"][0] is not bars or decision_cache["_context"][1]!=identity:
+            raise ValueError("decision cache context mismatch")
     segments=_segments(bars)
     if sum(len(x) for x in segments)<MIN_HISTORY:
         raise ValueError("Not enough real 1m candles for technical warmup")
@@ -382,11 +392,17 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                     # and the only 2m observation available at this minute.
                     args_bars=(tuple(segment[max(0,ix-130):ix+1])
                                if strategy_key in MICRO_TIMING else visible)
-                    decision,peak_state=_call_strategy(
-                        strategy_key,target,obs,previous_obs,args_bars,source,
-                        peak_state,config,market,
-                        regime_minutes=PERIODS[regime_timeframe],
-                        exit_minutes=PERIODS[exit_timeframe])
+                    cache_key=(closed,target)
+                    if decision_cache is not None and cache_key in decision_cache:
+                        decision=decision_cache[cache_key]
+                    else:
+                        decision,peak_state=_call_strategy(
+                            strategy_key,target,obs,previous_obs,args_bars,source,
+                            peak_state,config,market,
+                            regime_minutes=PERIODS[regime_timeframe],
+                            exit_minutes=PERIODS[exit_timeframe])
+                        if decision_cache is not None:
+                            decision_cache[cache_key]=decision
                     target=max(-max_lots,min(max_lots,float(decision.target.amount)))
                     sig=str(decision.action)
                     reason=decision.reason
