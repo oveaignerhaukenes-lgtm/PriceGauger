@@ -16,11 +16,11 @@ def day_metrics(result,costs,start,end):
     marks=list(reference_marks(result,costs))
     prior=[m for m in marks if m.at<=start]
     within=[m for m in marks if start<m.at<=end]
-    if not prior or not within:
+    if not within:
         return None
     # No invented overnight return: compare marked liquidation equity from
     # first observation if the exact UTC boundary is missing. Flag partials.
-    initial=prior[-1]
+    initial=prior[-1] if prior else within[0]
     partial=initial.at!=start or within[-1].at!=end
     if initial.at!=start:
         initial=within[0]
