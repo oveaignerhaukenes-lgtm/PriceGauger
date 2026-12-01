@@ -149,7 +149,7 @@ def gate_trace(marks,config):
     return tuple(out)
 
 def expansion_allowed(trace,at,position,target,*,require_reference_flat=True):
-    """Only fresh own decisions; never chase an already open virtual episode."""
+    """Only fresh own decisions; optionally require a flat virtual reference."""
     if abs(target)<=abs(position)+1e-9 or target*position<0:
         return True
     mark=trace.get(at)
@@ -163,7 +163,7 @@ def compare(*,bars,costs,strategy_key,timeframe,regime_timeframe,exit_timeframe,
     by_time={m.at:m for m in trace}
     filtered=replay_v3_strategy_v2(**args,decision_cache=decision_cache,
         entry_gate=lambda at,p,t:expansion_allowed(by_time,at,p,t,
-            require_reference_flat=config.require_reference_flat))
+            require_reference_flat=(config.mode=="AUTO" and config.require_reference_flat)))
     return reference,filtered,trace
 
 # Predeclared exploration grid, not optimized settings or operator preferences.
