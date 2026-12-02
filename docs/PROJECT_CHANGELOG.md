@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `b29fdd62cabab000772c11fe1a094666a985ee09`
+Latest tracked main commit: `70dd7438804561ddd9a41786f484ed2b82d263c7`
 
 ## Recent main commits
 
+- 2026-12-02 [`70dd743880`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/70dd7438804561ddd9a41786f484ed2b82d263c7) — PAPER: Phase Resonance Gate and chronological minute research (#904)
 - 2026-12-01 [`b29fdd62ca`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/b29fdd62cabab000772c11fe1a094666a985ee09) — Calibrate Tech100 regime gate for observation (#903)
 - 2026-11-30 [`d2e40d8152`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/d2e40d8152766c972598c03ad2982fedea9feee2) — Add AutoTrader V4 frozen market strategy research (#902)
 - 2026-11-30 [`3b3a75601d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/3b3a75601d02e9a70c4c9791711fb436609d5034) — PAPER: Momentum Catcher v0.1 and historical regime-veto calibration (#901)
@@ -46,6 +47,5 @@ Latest tracked main commit: `b29fdd62cabab000772c11fe1a094666a985ee09`
 - 2026-11-19 [`f45646042d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/f45646042d73be1a2811ac77a136a71c75be3ba9) — V3: avoid duplicate Saxo account lookup during cost guard; measure REST tail latency (#860)
 - 2026-11-18 [`a556a3cc51`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/a556a3cc515dfb89413d5c27dc251835f5fd7df8) — docs: record V3 LIVE execution tail-latency evidence and safe next steps [skip ci]
 - 2026-11-18 [`de8273e43d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/de8273e43d9ec1af1df3aded845ff44be38caf52) — Move V3 PostgreSQL schema checks out of every LIVE evaluation (#859)
-- 2026-11-18 [`184bb9cb72`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/184bb9cb72691a32f18bcb52d964a90cb67d091b) — Measure V3 PostgreSQL query, transaction, and full cycle P99 (#858)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
