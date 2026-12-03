@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `609fdb8be385eaacf86f3809e7ee5841eb3dc412`
+Latest tracked main commit: `6862e974d95c1c2e531453712949649779892018`
 
 ## Recent main commits
 
+- 2026-12-03 [`6862e974d9`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/6862e974d95c1c2e531453712949649779892018) — Mirror: initialize evidence tables before cold-start audit (#907)
 - 2026-12-03 [`609fdb8be3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/609fdb8be385eaacf86f3809e7ee5841eb3dc412) — PAPER: Historical filter effect and matched cost accounting (#906)
 - 2026-12-03 [`a92bfea443`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/a92bfea443c12c4e65bbb878c539e51e4b3dcbf6) — PAPER: Classic coherence reducer, Impulse Exit v2 and mirror telemetry startup (#905)
 - 2026-12-02 [`70dd743880`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/70dd7438804561ddd9a41786f484ed2b82d263c7) — PAPER: Phase Resonance Gate and chronological minute research (#904)
@@ -46,6 +47,5 @@ Latest tracked main commit: `609fdb8be385eaacf86f3809e7ee5841eb3dc412`
 - 2026-11-19 [`4349c587b7`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/4349c587b7bcf9682f8109d9cb24c197ad3a2931) — feat: show observed Saxo REST calls and rate-limit quotas (#865)
 - 2026-11-19 [`f5c3a36196`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/f5c3a3619607733123b888e7431c7eeaf406e8bb) — feat(v3): guarded strategy STOP GO and causal state observer (#864)
 - 2026-11-19 [`d2e975f89a`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/d2e975f89a4c6aad69fc7284e6dc2eea3d94d56b) — perf(v3): bootstrap protective risk schema once per PostgreSQL worker (#861)
-- 2026-11-19 [`f45646042d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/f45646042d73be1a2811ac77a136a71c75be3ba9) — V3: avoid duplicate Saxo account lookup during cost guard; measure REST tail latency (#860)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
