@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `dcf8db14d4a02bb0c978b824adf1b36830c6ed25`
+Latest tracked main commit: `9f5d6d50380db6bc8303756485b8acd52505eb7a`
 
 ## Recent main commits
 
+- 2026-12-03 [`9f5d6d5038`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/9f5d6d50380db6bc8303756485b8acd52505eb7a) — V3 PAPER: archived BBO Impulse Exit A/B and cleanup inventory (#912)
 - 2026-12-03 [`dcf8db14d4`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dcf8db14d4a02bb0c978b824adf1b36830c6ed25) — V3 PAPER: persistent Phase Resonance gate on independent reference (#911)
 - 2026-12-03 [`b6a3fc9178`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/b6a3fc9178c53a8029571f21fcee42e97190e454) — V3: historical and continuous PAPER filter effect per instance (#910)
 - 2026-12-03 [`7ddc8a3f5a`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/7ddc8a3f5a8fdd84cda0ad9cd892db8179f95762) — PAPER: align stale strategy policy defaults with LIVE loaders (#909)
@@ -46,6 +47,5 @@ Latest tracked main commit: `dcf8db14d4a02bb0c978b824adf1b36830c6ed25`
 - 2026-11-19 [`38c70827ad`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/38c70827ad5328db5126b0502a93d837933c0270) — Reduce V3 idle Saxo GET polls to 60s; verify exact truth before LIVE POST
 - 2026-11-19 [`fade627056`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/fade6270566cbc444e0e452d7b8e5011c72d72ed) — feat(saxo): attribute measured REST quota usage to caller modules (#869)
 - 2026-11-19 [`55f1ecfbc5`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/55f1ecfbc509df08914fec32aaad634b2efee600) — fix(v3): treat Saxo order HTTP 429 as definitive rejection (#868)
-- 2026-11-19 [`1cae540e27`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/1cae540e2713a1f3961ada7baeba29ab820f9de3) — Research: impulse strength and clusters to later price paths (#867)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
