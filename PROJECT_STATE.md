@@ -2,6 +2,12 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-03 · V3-native filter research controls
+
+- Operator confirmed V3 is the current product and V4 is a future architecture. Shared V3 controls (Fleet + TradingDesk) and Markedsfilter expose per-instance forward combined-filter PAPER metrics and manual historical effect for current strategy/clocks, exact subscribed canonical instrument. Historical scenarios isolate a hypothetical fixed regime policy (enforced even if saved OFF/SHADOW), constant STOP, or Phase Resonance with editable research settings. Uses two independent pure V3 OHLC replays; no historical second-scale Impulse Exit, actual fills, financing or FX; normalized 1 point/tranche, max 10, next-minute open and artificial gap flatten. Unsupported minute strategy/mode not claimed. No writes to LIVE config, authority, broker or order path.
+- Fixed Phase historical multi-day failure: original default replay cap 3000 bars retained for other labs; explicit opt-in bounded 11520 bars for 1/3/7 days plus previous-day warmup. Regression tests causal regime, exits exempt, independent STOP/manual OPEN and extended limit. CI and deployment pending at authorship. Phase forward modifier and BBO historical impulse comparison remain separate.
+- PR #909 merged after green CI; actual runtime third-pair recovery needs confirmation. Previous #908 started two pairs; #907 audit observed first verified fill. Do not claim new trade parity.
+
 ## 2026-12-03 · Continuous independent filter references (PAPER)
 
 - User confirmed strategy must keep simulated trading during blocked execution. Separate normalized forward pair, independent of calibrated LIVE Mirror terms and actual account cash. `forward_filter_pair_v1.py` uses shared existing mirror reducer with injected separate CAS ledger writer, never writes LIVE or calibrated mirror event tables. Both lanes start flat at same prospective timestamp, exact product and configuration, same frozen BBO execution assumptions. Reference strips external STOP/regime/impulse modifier in its private config; filtered lane retains them. Internal strategy clocks and base strategy remain identical. Supported first: Classic 2.1 and V3 directional split variants. Up to 8 active registered pairs in existing LiveSimLab worker, no new service.
