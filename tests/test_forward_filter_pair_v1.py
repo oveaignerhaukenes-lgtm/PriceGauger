@@ -88,3 +88,48 @@ def test_stale_strategy_policy_uses_live_defaults_only_in_paper(tmp_path,monkeyp
     rec["config_json"]=json.dumps(cfg)
     monkeypatch.setattr(p,"mirror_snapshot",lambda **kw:[rec])
     assert p.run_filter_pair_cycle(db_path=str(tmp_path/"p.db"),now=T)["instances"]["i"]=="PAIR_STARTED"
+
+
+def test_phase_closed_keeps_reference_trading_and_exits_exempt(tmp_path,monkeypatch):
+    from phase_resonance_forward_v1 import save_phase_setting,load_phase_setting,phase_allows
+    from phase_resonance_gate_v01 import GateConfig
+    path=str(tmp_path/"phase.db")
+    clock=T+timedelta(seconds=1)
+    key="macd-stoch-v2-1"
+    setting=GateConfig(mode="CLOSED")
+    save_phase_setting("i",key,True,setting,db_path=path,now=clock)
+    assert load_phase_setting("i",key,db_path=path)==(True,setting)
+    monkeypatch.setattr(p,"mirror_snapshot",lambda **kw:[row(clock,stop="GO")])
+    monkeypatch.setitem(m.SUPPORTED,key,lambda **kw:S(target=S(amount=.01),action="OPEN",reason="test"))
+    assert p.run_filter_pair_cycle(db_path=path,now=clock)["instances"]["i"]=="PAIR_STARTED"
+    clock=T+timedelta(minutes=2)
+    monkeypatch.setattr(m,"_features",lambda *args:((),(),(S(closed_at=clock),S(closed_at=clock))))
+    monkeypatch.setattr(p,"_quotes",lambda *args:(MirrorQuote(clock,clock,100.,102.),))
+    p.run_filter_pair_cycle(db_path=path,now=clock)
+    by={s["lane"]:s for s in p._sessions(path)}
+    assert by["REFERENCE"]["pending_json"] and not by["FILTERED"]["pending_json"]
+    assert ":phase:" in by["REFERENCE"]["model"]
+    clock+=timedelta(seconds=5)
+    monkeypatch.setattr(m,"_quotes",lambda *args:(MirrorQuote(clock,clock,100.,102.),))
+    p.run_filter_pair_cycle(db_path=path,now=clock)
+    by={s["lane"]:s for s in p._sessions(path)}
+    assert json.loads(by["REFERENCE"]["state_json"])["inventory"]==.01
+    assert json.loads(by["FILTERED"]["state_json"])["inventory"]==0.
+    assert p.pair_snapshot(db_path=path,now=clock)[0]["phase_status"]=="MANUAL_CLOSED"
+    assert phase_allows(None,setting,clock,.02,.01)
+    assert not phase_allows(None,setting,clock,0,.01)
+
+def test_phase_settings_change_new_epoch_and_no_live_writes(tmp_path,monkeypatch):
+    from phase_resonance_forward_v1 import save_phase_setting
+    from phase_resonance_gate_v01 import GateConfig
+    path=str(tmp_path/"phase.db")
+    clock=T
+    monkeypatch.setattr(p,"mirror_snapshot",lambda **kw:[row(clock)])
+    p.run_filter_pair_cycle(db_path=path,now=clock)
+    first={s["pair_id"] for s in p._sessions(path)}
+    save_phase_setting("i","macd-stoch-v2-1",True,GateConfig(mode="AUTO"),db_path=path)
+    clock+=timedelta(seconds=2)
+    p.run_filter_pair_cycle(db_path=path,now=clock)
+    assert first.isdisjoint({s["pair_id"] for s in p._sessions(path)})
+    with connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM pg_forward_filter_pair_session_v1 WHERE active=FALSE").fetchone()[0]==2
