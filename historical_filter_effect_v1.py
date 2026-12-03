@@ -1,5 +1,5 @@
 """Matched historical PAPER effect, not verified broker/account performance."""
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from datetime import timedelta
 from math import isfinite
 
@@ -51,7 +51,7 @@ def historical_effect(reference, filtered, *, start, end):
             innganger=sum(e.kind=="OPEN" for e in events),
             utganger=sum(e.kind=="CLOSE" for e in events),
             gap_flat=sum(e.kind=="GAP_FLAT" for e in events),
-            blokkert=sum(p.signal=="PHASE_GATE_VETO" for p in path[1:]),
+            blokkert=sum(p.signal=="PHASE_GATE_VETO" for p in path[:-1]),
             maks_drawdown=dd, beholdning_start=path[0].lots,
             beholdning_slutt=path[-1].lots))
     # Count observed minute increments, not missing elapsed intervals.
