@@ -24,6 +24,7 @@ from autotrader_v3_protective_live_v1 import (
     IMPULSE_LOOKBACK_S, utc,
 )
 from live_mirror_broker_v1 import MirrorAccount, execute_target
+from impulse_exit_paper_v2 import ImpulseConfigV2, ImpulseStateV2, impulse_exit_v2
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class ClassicMemory:
     previous_spread: float | None = None
     impulse_status: str = "CLEAR"
     quiet_since: datetime | None = None
+    impulse_v2: ImpulseStateV2 = ImpulseStateV2()
 
 
 @dataclass(frozen=True)
@@ -76,7 +78,7 @@ def signal_snapshot(points, *, now, market, timeframe):
 
 
 def decide_cycle(*, memory, actual, bars, observations, config, now,
-                 impulse_rows=(), impulse_enabled=True):
+                 impulse_rows=(), impulse_enabled=True, impulse_v2_config=None):
     """Conditional diagnostic when actual is LIVE inventory; independent
     PAPER path when actual is a virtual broker's inventory. Never conflate them.
     """
@@ -104,7 +106,15 @@ def decide_cycle(*, memory, actual, bars, observations, config, now,
     evidence = None
     quiet = None
     status = "CLEAR"
-    if impulse_enabled:
+    v2_state=memory.impulse_v2
+    if impulse_enabled and impulse_v2_config is not None:
+        if not isinstance(impulse_v2_config,ImpulseConfigV2):
+            raise ValueError("invalid v2 config")
+        result=impulse_exit_v2(rows=impulse_rows,now=clock,actual_amount=actual,
+                               state=v2_state,config=impulse_v2_config)
+        evidence,v2_state=result.evidence,result.state
+        quiet,status=v2_state.quiet_since,evidence.status
+    elif impulse_enabled:
         # Caller supplies exact product evidence for this cycle. Do not
         # silently drop delayed/future-received samples from a captured LIVE
         # snapshot; the shared detector must see them and report missing.
@@ -126,7 +136,7 @@ def decide_cycle(*, memory, actual, bars, observations, config, now,
     # LIVE explicitly aligns target on a protective pause, but not on an
     # ordinary impulse DATA_MISSING expansion veto.
     retained=0. if status=="IMPULSE_PAUSE" else raw
-    state=ClassicMemory(cursor,retained,spread,status,quiet)
+    state=ClassicMemory(cursor,retained,spread,status,quiet,v2_state)
     return ClassicDecision(state,action,raw,approved,evidence,score,new)
 
 
@@ -148,7 +158,8 @@ class ClassicPaperState:
 
 
 def advance_paper(*, state, now, bars, observations, config, terms,
-                  impulse_rows=(), execution_quotes=(), impulse_enabled=True):
+                  impulse_rows=(), execution_quotes=(), impulse_enabled=True,
+                  impulse_v2_config=None):
     """One cycle of an independent virtual account, with shared BBO broker.
 
     No actual LIVE position/approved-target/fill is fed into the trajectory.
@@ -179,7 +190,8 @@ def advance_paper(*, state, now, bars, observations, config, terms,
         return ClassicPaperState(fill.account,memory,keep,clock,reject),None,fill
     decision=decide_cycle(memory=state.memory,actual=state.account.inventory,
         bars=bars,observations=observations,config=config,now=clock,
-        impulse_rows=impulse_rows,impulse_enabled=impulse_enabled)
+        impulse_rows=impulse_rows,impulse_enabled=impulse_enabled,
+        impulse_v2_config=impulse_v2_config)
     target=decision.approved
     if target*state.account.inventory<0:
         target=0.
