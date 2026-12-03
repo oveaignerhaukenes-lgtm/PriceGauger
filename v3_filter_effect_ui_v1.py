@@ -71,6 +71,72 @@ def render_v3_phase_paper(instance,config,*,key_prefix):
             except Exception:
                 st.warning("PAPER-innstillingene kunne ikke lagres.")
 
+def _render_impulse_history(instance,config,runtime,prefix):
+    from v3_impulse_history_v1 import archive_terms,load_impulse_history
+    if runtime not in SUPPORTED:
+        st.caption("BBO-replay støtter foreløpig Classic 2.1 og V3 LONG/SHORT.")
+        return
+    st.caption("Reelle arkiverte sekund-BBO og mottakstider; samme PAPER-reducer som forward. "
+               "To uavhengige flat-start-baner, gjeldende V3-klokker, 2s beslutningssyklus. "
+               "Kanoniske minuttbarer kan være etterrevidert; historisk as-of-revisjon er ikke bevist. "
+               "Ingen andre eksterne filtre, finansiering eller FX.")
+    now=datetime.now(timezone.utc).replace(second=0,microsecond=0)
+    c=st.columns(2)
+    day=c[0].date_input("Sluttdato (UTC)",now.date(),max_value=now.date(),key=prefix+"bbo-day")
+    hh=c[1].time_input("Sluttid (UTC)",now.time().replace(tzinfo=None),key=prefix+"bbo-time")
+    end=datetime.combine(day,hh,tzinfo=timezone.utc).replace(second=0,microsecond=0)
+    c=st.columns(2)
+    hours=c[0].selectbox("BBO-timer",(1,3,6),key=prefix+"bbo-hours")
+    version=c[1].selectbox("Impulse Exit",("V1","V2"),key=prefix+"bbo-version",
+        format_func=lambda v:"V1 · gjeldende detektor" if v=="V1" else "V2 · adaptiv PAPER-hypotese")
+    c=st.columns(3)
+    latency=c[0].number_input("Eksekusjonslatens (s)",0.,20.,5.,key=prefix+"bbo-lat")
+    slip=c[1].number_input("Ekstra slippage (pkt)",0.,100.,0.,key=prefix+"bbo-slip")
+    fee=c[2].number_input("Gebyr/tranche/side (pkt)",0.,100.,0.,key=prefix+"bbo-fee")
+    signature=(runtime,config.timeframe,config.regime_timeframe,config.exit_timeframe,
+        int(instance.instrument_id),int(instance.uic),instance.asset_type,end,hours,version,latency,slip,fee)
+    key=prefix+"bbo-report"
+    if st.button("Beregn historisk effekt",key=prefix+"bbo-run"):
+        st.session_state.pop(key,None)
+        try:
+            if end>now:raise ValueError("future replay end")
+            cfg=dict(strategy=dict(strategy_key=runtime,timeframe=config.timeframe,control_mode="Manuell",
+                regime_timeframe=config.regime_timeframe,exit_timeframe=config.exit_timeframe,modifiers_json="[]"),
+                boundary=dict(instrument_id=int(instance.instrument_id),uic=int(instance.uic),asset_type=instance.asset_type),
+                missing_sources=[])
+            with st.spinner("Uavhengig arkivert BBO-replay"):
+                report=load_impulse_history(instance=instance,cfg=cfg,start=end-timedelta(hours=hours),end=end,
+                    terms=archive_terms(latency=latency,slippage=slip,fee_per_tranche=fee),version=version)
+            st.session_state[key]=(signature,report)
+        except Exception as exc:
+            st.warning("BBO-replay ikke fullført: "+type(exc).__name__)
+    saved=st.session_state.get(key)
+    if saved is None:return
+    if saved[0]!=signature:
+        st.info("Innstillinger endret – beregn på nytt.")
+        return
+    report=saved[1]
+    a,b=report.rows
+    c=st.columns(3)
+    fmt=lambda x:"Ukjent" if x is None else f"{x:+.2f} pkt"
+    c[0].metric("Uten filter",fmt(a["netto"]))
+    c[1].metric("Med Impulse Exit",fmt(b["netto"]))
+    c[2].metric("Historisk effekt",fmt(b["netto"]-a["netto"] if a["netto"] is not None and b["netto"] is not None else None))
+    st.dataframe(list(report.rows),hide_index=True)
+    st.caption(f"{report.quote_count} BBO-rader · {report.observed_cycles}/{report.total_cycles} "
+               f"sykluser med fersk markering · siste felles mark {report.last_mark or 'mangler'}. "
+               "Netto er likvidasjonsmarkering, ikke faktiske Saxo-fills; spread og slippage "
+               "er allerede i eksekusjonsprisen. Kostnadsestimat trekkes ikke på nytt. "
+               "Sluttbeholdning/ventende ordre er ikke tvangslikvidert.")
+    if report.last_mark!=end:
+        st.warning("Ingen fersk BBO ved valgt sluttid: netto gjelder siste felles mark, ikke hele perioden.")
+    if report.marks:
+        df=pd.DataFrame(report.marks,columns=["tid","Uten","Med"]).set_index("tid")
+        st.line_chart(df)
+    st.download_button("Eksporter BBO-effekt",pd.DataFrame(report.rows).to_csv(index=False),
+        "v3-impulse-filtereffekt.csv",key=prefix+"bbo-csv")
+
+
 def render_v3_historical_effect(instance,config,*,key_prefix,default_kind="REGIME",policy=None):
     runtime=strategy_v3(config.strategy_key).runtime_key or config.strategy_key
     if runtime not in PURE_V3 or config.control_mode!="Manuell":
@@ -79,12 +145,15 @@ def render_v3_historical_effect(instance,config,*,key_prefix,default_kind="REGIM
     prefix=f"{key_prefix}:historical-effect:{instance.instance_id}:{runtime}:"
     st.markdown("**Historisk filtereffekt · PAPER**")
     st.caption(f"Valgt V3: {runtime} · S{config.timeframe}/R{config.regime_timeframe}/E{config.exit_timeframe}. "
-               "Isolerer valgt filter, ikke hele LIVE-kjeden. OHLC-replay med neste minutt-open; "
-               "faktiske Saxo-fills, finansiering, FX og sekundbasert Impulse Exit inngår ikke.")
-    kinds=("REGIME","STOP","PHASE")
+               "Isolerer valgt filter, ikke hele LIVE-kjeden. Minuttbasert OHLC-replay med neste open; "
+               "Impulse Exit bruker separat BBO-replay. Ingen faktiske Saxo-fills, finansiering eller FX.")
+    kinds=("REGIME","STOP","PHASE","IMPULSE")
     kind=st.selectbox("Filter å teste",kinds,index=kinds.index(default_kind),
         format_func=lambda k:{"REGIME":"Regimefilter","STOP":"STOPP hele perioden",
-                             "PHASE":"Phase Resonance · PAPER"}[k],key=prefix+"kind")
+                             "PHASE":"Phase Resonance · PAPER","IMPULSE":"Impulse Exit · BBO"}[k],key=prefix+"kind")
+    if kind=="IMPULSE":
+        _render_impulse_history(instance,config,runtime,prefix)
+        return
     now=datetime.now(timezone.utc).replace(second=0,microsecond=0)
     day=st.date_input("Siste UTC-dato",now.date(),max_value=now.date(),key=prefix+"day")
     days=st.selectbox("Kalenderdager",(1,3,7),key=prefix+"days")
