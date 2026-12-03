@@ -95,11 +95,16 @@ def _features(cfg, market, now, db_path, cache):
         source=CanonicalMarketBarStoreV2(db_path).load_instrument_range(
             instrument_id=instrument,start=now-timedelta(days=14),end=now,limit=20000)
         source=tuple(b for b in source if _stamp(b.bar_time)+timedelta(minutes=1)<=now)
-        closed=closed_bars_v2(tuple(b.point for b in source),market=market,
-                             timeframe_minutes=tf) if source else ()
-        observations=macd_observations_v2(closed,timeframe_minutes=tf) if closed else ()
-        cache[cache_key]=(source,closed,observations)
+        cache[cache_key]=features_from_source(source,market=market,tf=tf)
     return cache[cache_key]
+
+
+def features_from_source(source,*,market,tf):
+    """Shared forward/historical feature construction from completed source bars."""
+    closed=closed_bars_v2(tuple(b.point for b in source),market=market,
+                         timeframe_minutes=tf) if source else ()
+    observations=macd_observations_v2(closed,timeframe_minutes=tf) if closed else ()
+    return source,closed,observations
 
 
 def decide_target(cfg, account, source, closed, observations, *, now, terms, market):
@@ -118,8 +123,8 @@ def decide_target(cfg, account, source, closed, observations, *, now, terms, mar
                                           max_inventory=terms.minimum_lots*10))
     if key != "macd-stoch-v2-1":
         args.update(source_bars=source,market_name=market,
-                    regime_timeframe_minutes=int(settings["regime_timeframe"][:-1]),
-                    exit_timeframe_minutes=int(settings["exit_timeframe"][:-1]))
+                    regime_timeframe_minutes=60 if settings["regime_timeframe"]=="1h" else int(settings["regime_timeframe"][:-1]),
+                    exit_timeframe_minutes=60 if settings["exit_timeframe"]=="1h" else int(settings["exit_timeframe"][:-1]))
     result=SUPPORTED[key](**args)
     raw=result.target.amount
     target=raw
@@ -217,8 +222,12 @@ def _impulse(cfg, account, previous, now, db_path, cache):
                 AND received_at<=? ORDER BY quote_at LIMIT 120""",
                 (b["uic"],b["asset_type"],(now-timedelta(seconds=IMPULSE_LOOKBACK_S)).isoformat(),
                  now.isoformat(),now.isoformat())).fetchall()
+    return impulse_from_rows(cache[key],account,previous,now)
+
+
+def impulse_from_rows(rows,account,previous,now):
     paused=previous.get("status")=="IMPULSE_PAUSE"
-    evidence,quiet=impulse_evidence_v3(rows=cache[key],now=now,
+    evidence,quiet=impulse_evidence_v3(rows=rows,now=now,
         actual_amount=account.inventory,was_paused=paused,
         quiet_since=_stamp(previous.get("quiet_since")))
     if paused and evidence.status=="DATA_MISSING":
@@ -228,10 +237,14 @@ def _impulse(cfg, account, previous, now, db_path, cache):
     return evidence,memory
 
 
-def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None,entry_gate=None):
+def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None,entry_gate=None,
+             quote_reader=None,feature_reader=None,impulse_reader=None):
     # PAPER lanes may reuse the identical reducer with a separate ledger.
     # Default retains the original Mirror persistence and behavior.
     persist = _update if persist is None else persist
+    quote_reader = _quotes if quote_reader is None else quote_reader
+    feature_reader = _features if feature_reader is None else feature_reader
+    impulse_reader = _impulse if impulse_reader is None else impulse_reader
     state=json.loads(session["state_json"])
     previous=state.pop("impulse",{})
     account=MirrorAccount(**state)
@@ -241,7 +254,7 @@ def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None,entry_gate=N
     if pending is not None:
         decided=_stamp(pending["decided_at"])
         fill=execute_target(account,pending["approved"],decided_at=decided,
-             quotes=_quotes(cfg,decided,now,db_path),now=now,terms=terms)
+             quotes=quote_reader(cfg,decided,now,db_path),now=now,terms=terms)
         if fill.status=="WAIT_QUOTE":
             return False
         event={**pending,"price":fill.price,"fill_received_at":fill.received_at,
@@ -253,7 +266,7 @@ def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None,entry_gate=N
     # Protective exits have their own timestamps and do not consume a bar.
     evidence=None
     if enabled:
-        evidence,memory=_impulse(cfg,account,previous,now,db_path,cache)
+        evidence,memory=impulse_reader(cfg,account,previous,now,db_path,cache)
         if evidence.status=="IMPULSE_PAUSE" and abs(account.inventory)>1e-9:
             event=dict(bar=now.isoformat(),cursor_bar=session["last_bar"],
                        decided_at=now.isoformat(),raw=account.inventory,approved=0.,
@@ -270,7 +283,7 @@ def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None,entry_gate=N
     latest_boundary=now.replace(second=0,microsecond=0)-timedelta(minutes=now.minute%tf)
     if latest_boundary<=_stamp(session["last_bar"]) or now-latest_boundary>timedelta(seconds=25):
         return preserve_memory()
-    source,closed,obs=_features(cfg,row["market_name"],now,db_path,cache)
+    source,closed,obs=feature_reader(cfg,row["market_name"],now,db_path,cache)
     if len(obs)<2 or obs[-1].closed_at!=latest_boundary:
         return preserve_memory()
     bar=obs[-1].closed_at.isoformat()
