@@ -27,6 +27,30 @@ SEED=1_000_000.
 TERMS=MirrorTerms(100.,.01,0.,5.,0.,.01,SEED,10.)
 LANES=("REFERENCE","FILTERED")
 MAX_PAIRS=8
+_LAST_ERROR_LOG={}
+
+
+def paper_policy_config(config):
+    """Use documented current LIVE loaders' defaults for a stale strategy row.
+
+    Both load_trade_filter_v1 and load_regime_policy_v1 ignore a row bound
+    to another strategy key (GO/OFF). This is a private PAPER copy only.
+    Never rewrite the persisted policy or treat unreadable sources as absent.
+    """
+    cfg=deepcopy(config)
+    key=cfg["strategy"]["strategy_key"]
+    for field in ("stop","regime"):
+        raw=cfg.get(field) or {}
+        if raw and str(raw.get("strategy_key"))!=key:
+            cfg[field]={}
+        elif raw:
+            allowed=("GO","STOP") if field=="stop" else ("OFF","SHADOW","LIVE")
+            if raw.get("mode") not in allowed:
+                raise ValueError("invalid matching policy mode")
+            if field=="regime" and any(raw.get(k) not in (0,1,False,True)
+                for k in ("allow_bull","allow_bear","allow_sideways","trend_only","block_unknown")):
+                raise ValueError("invalid matching regime flags")
+    return cfg
 
 def reference_config(config):
     """Disable only the external PAPER filters, preserve strategy and clocks."""
@@ -145,7 +169,12 @@ def run_filter_pair_cycle(*,db_path="pricegauger.db",now=None):
             if reason:
                 statuses[identity]=reason
                 continue
-            _policy(cfg,identity)
+            try:
+                cfg=paper_policy_config(cfg)
+                _policy(cfg,identity)
+            except ValueError:
+                statuses[identity]="WAIT_POLICY"
+                continue
             group=groups.get(identity,[])
             if not group:
                 if not _fresh_quote(row,now):
@@ -165,7 +194,10 @@ def run_filter_pair_cycle(*,db_path="pricegauger.db",now=None):
             statuses[identity]="NORMALIZED_PAPER"
         except Exception as exc:
             statuses[identity]="PAIR_ERROR"
-            LOGGER.warning("Forward filter pair error type=%s",type(exc).__name__)
+            previous=_LAST_ERROR_LOG.get(identity)
+            if previous is None or now-previous>=timedelta(seconds=30):
+                LOGGER.warning("Forward filter pair error type=%s",type(exc).__name__)
+                _LAST_ERROR_LOG[identity]=now
     return {"status":"NORMALIZED_PAPER_ONLY","processed":processed,"instances":statuses}
 
 def pair_snapshot(*,db_path="pricegauger.db",now=None):
