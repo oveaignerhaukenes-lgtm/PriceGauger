@@ -361,6 +361,11 @@ with filter_tab:
                               else "Retningen går mot regimet")
                     st.write(f"**{direction}:** ⛔ Sperret – {reason}")
             st.caption("Viser regimefilter og strategiretning, ikke andre ordre- eller kapitalgrenser.")
+            from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect
+            current_config=load_autotrader_config_v3(chosen.instance_id)
+            render_v3_forward_effect(chosen,current_config)
+            if st.toggle("Vis historisk filtertest · PAPER",key=prefix+"effect-visible"):
+                render_v3_historical_effect(chosen,current_config,key_prefix="market-regime",policy=policy)
         except Exception as exc:
             st.error("Regimefilter kan ikke lastes eller lagres: " + type(exc).__name__)
 
