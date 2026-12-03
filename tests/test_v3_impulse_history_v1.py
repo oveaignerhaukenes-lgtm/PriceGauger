@@ -49,3 +49,16 @@ def test_missing_bbo_not_counted_as_full_period(monkeypatch):
     x=h.replay_impulse_history(**args)
     assert x.last_mark<END and x.observed_cycles<x.total_cycles
     assert x.rows[0]["fills"]==0
+
+
+def test_paper_split_hour_clock_is_sixty_minutes(monkeypatch):
+    from live_mirror_broker_v1 import MirrorAccount
+    from autotrader_v3_macd_stoch_v21_split_v3 import LONG_KEY_V3_PRICE_HIST
+    cfg=inputs()["cfg"]
+    cfg["strategy"].update(strategy_key=LONG_KEY_V3_PRICE_HIST,regime_timeframe="1h",exit_timeframe="1h")
+    def strategy(**kw):
+        assert kw["regime_timeframe_minutes"]==60 and kw["exit_timeframe_minutes"]==60
+        return S(target=S(amount=0.),action="HOLD",reason="test")
+    monkeypatch.setitem(mirror.SUPPORTED,LONG_KEY_V3_PRICE_HIST,strategy)
+    mirror.decide_target(cfg,MirrorAccount(100.),(),(),(object(),object()),now=T,
+                         terms=h.archive_terms(),market="Tech100")
