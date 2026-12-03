@@ -228,7 +228,10 @@ def _impulse(cfg, account, previous, now, db_path, cache):
     return evidence,memory
 
 
-def _advance(session,row,cfg,terms,now,db_path,cache):
+def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None):
+    # PAPER lanes may reuse the identical reducer with a separate ledger.
+    # Default retains the original Mirror persistence and behavior.
+    persist = _update if persist is None else persist
     state=json.loads(session["state_json"])
     previous=state.pop("impulse",{})
     account=MirrorAccount(**state)
@@ -244,7 +247,7 @@ def _advance(session,row,cfg,terms,now,db_path,cache):
         event={**pending,"price":fill.price,"fill_received_at":fill.received_at,
                "inventory_after":fill.account.inventory,"cash_after":fill.account.cash_nok,
                "fees_total":fill.account.fees_nok,"realized_gross":fill.account.realized_nok}
-        return _update(session,db_path=db_path,last_bar=pending.get("cursor_bar",pending["bar"]),pending=None,
+        return persist(session,db_path=db_path,last_bar=pending.get("cursor_bar",pending["bar"]),pending=None,
                        account=fill.account,status=fill.status,event=event,impulse=memory)
     # Evaluate protection on each research cycle, not merely on closed bars.
     # Protective exits have their own timestamps and do not consume a bar.
@@ -256,11 +259,11 @@ def _advance(session,row,cfg,terms,now,db_path,cache):
                        decided_at=now.isoformat(),raw=account.inventory,approved=0.,
                        inventory_before=account.inventory,action="IMPULSE_PAUSE",
                        reason=evidence.reason,kind="PROTECTIVE_TICK")
-            return _update(session,db_path=db_path,last_bar=session["last_bar"],pending=event,
+            return persist(session,db_path=db_path,last_bar=session["last_bar"],pending=event,
                            account=account,status="PENDING_QUOTE",impulse=memory)
     def preserve_memory():
         if enabled and memory!=previous:
-            return _update(session,db_path=db_path,last_bar=session["last_bar"],
+            return persist(session,db_path=db_path,last_bar=session["last_bar"],
                            pending=None,account=account,status=session["last_status"],impulse=memory)
         return False
     tf=int(cfg["strategy"]["timeframe"][:-1])
@@ -287,9 +290,9 @@ def _advance(session,row,cfg,terms,now,db_path,cache):
     if abs(approved-account.inventory)<1e-9:
         event.update(inventory_after=account.inventory,cash_after=account.cash_nok,
                      fees_total=account.fees_nok,realized_gross=account.realized_nok)
-        return _update(session,db_path=db_path,last_bar=bar,pending=None,account=account,
+        return persist(session,db_path=db_path,last_bar=bar,pending=None,account=account,
                        status="NO_CHANGE",event=event,impulse=memory)
-    return _update(session,db_path=db_path,last_bar=bar,pending=event,
+    return persist(session,db_path=db_path,last_bar=bar,pending=event,
                    account=account,status="PENDING_QUOTE",impulse=memory)
 
 
