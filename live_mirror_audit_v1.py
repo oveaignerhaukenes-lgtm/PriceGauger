@@ -7,7 +7,8 @@ across this worker, only for recent missing fills. Disabled by default.
 from datetime import datetime,timedelta,timezone
 import json
 from database import connect,run_postgres_schema_once_v1
-from live_mirror_registry_v1 import _stamp
+from live_mirror_registry_v1 import _stamp, ensure_mirror_schema
+from live_mirror_telemetry_v1 import ensure_telemetry_schema
 from live_mirror_validation_v1 import VerifiedFill
 
 
@@ -56,6 +57,9 @@ def collect_one_audit(*,db_path="pricegauger.db",now=None,fetch=None,active_only
     """
     now=now or datetime.now(timezone.utc)
     ensure_audit_schema(db_path)
+    ensure_telemetry_schema(db_path)
+    if active_only:
+        ensure_mirror_schema(db_path)
     with connect(db_path) as db:
         scope = """ AND EXISTS (SELECT 1 FROM pg_live_mirror_registry_v1 m WHERE m.instance_id=e.instance_id AND m.active=TRUE)""" if active_only else ""
         candidates=db.execute("""SELECT e.account_id,e.uic,e.asset_type,
@@ -96,6 +100,7 @@ def calibration_samples(*,instance_id,db_path="pricegauger.db",limit=500):
     timestamp as fill time. BBO is the last quote already received at fill.
     """
     ensure_audit_schema(db_path)
+    ensure_telemetry_schema(db_path)
     with connect(db_path) as db:
         rows=db.execute("""SELECT e.instance_id,e.uic,e.asset_type,e.side,e.amount,
             s.decision_key,d.observed_at AS decided_at,f.filled_at,f.price
