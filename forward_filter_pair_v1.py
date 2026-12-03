@@ -200,11 +200,12 @@ def run_filter_pair_cycle(*,db_path="pricegauger.db",now=None):
                 _LAST_ERROR_LOG[identity]=now
     return {"status":"NORMALIZED_PAPER_ONLY","processed":processed,"instances":statuses}
 
-def pair_snapshot(*,db_path="pricegauger.db",now=None):
+def pair_snapshot(*,db_path="pricegauger.db",now=None,instance_id=None):
     """Read-only current matched liquidation marks; stale/missing marks unknown."""
     now=now or datetime.now(timezone.utc)
     refs=mirror_snapshot(db_path=db_path) or ()
-    by_id={r["mirror_id"]:r for r in refs}
+    by_id={r["mirror_id"]:r for r in refs
+           if instance_id is None or r["instance_id"]==str(instance_id)}
     try:
         sessions=_sessions(db_path)
     except Exception:
@@ -233,7 +234,7 @@ def pair_snapshot(*,db_path="pricegauger.db",now=None):
                 quote_cache[key]=None
         q=quote_cache[key]
         marks={}
-        row=dict(strategi=cfg["strategy"]["strategy_key"],konto=r["account_name"],
+        row=dict(instance_id=r["instance_id"],strategi=cfg["strategy"]["strategy_key"],konto=r["account_name"],
                  startet=group[0]["started_at"],signal=cfg["strategy"]["timeframe"])
         for s in group:
             state=json.loads(s["state_json"])
