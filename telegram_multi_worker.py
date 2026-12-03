@@ -206,6 +206,28 @@ def _account_truth_loop_v1(*,stop_event:threading.Event,db_path:str|Path) -> Non
         stop_event.wait(COLLECTION_SECONDS)
 
 
+def _start_mirror_evidence(*,db_path,stop_event):
+    """Match the ordinary worker startup; no changes to execution authority.
+
+    Trace recording is nonblocking. Audit is the same existing explicitly
+    enabled, read-only, rate-bounded collector; no new broker mutations.
+    """
+    import os
+    try:
+        from live_mirror_telemetry_v1 import start_mirror_telemetry
+        start_mirror_telemetry(db_path=str(db_path))
+        LOGGER.info("LIVE_MIRROR telemetry started in multi-channel worker")
+    except Exception:
+        LOGGER.warning("Mirror telemetry unavailable; LIVE unaffected")
+    if os.getenv("PRICEGAUGER_MIRROR_AUDIT_ENABLED","0").strip().lower() in ("1","true","yes","on"):
+        try:
+            threading.Thread(target=worker_module._run_mirror_readonly_audit,
+                kwargs={"db_path":db_path,"stop_event":stop_event},
+                name="pricegauger-mirror-readonly-audit",daemon=True).start()
+        except Exception:
+            LOGGER.warning("Mirror read-only audit unavailable; LIVE unaffected")
+
+
 def run_forever(
     *,
     interval_seconds: int = worker_module.DEFAULT_INTERVAL_SECONDS,
@@ -231,6 +253,7 @@ def run_forever(
         name="pricegauger-v3-live",
         daemon=True,
     )
+    _start_mirror_evidence(db_path=db_path,stop_event=stop_event)
     v3_thread.start()
     rest_usage_thread=threading.Thread(
         target=_saxo_rest_usage_loop_v1,
