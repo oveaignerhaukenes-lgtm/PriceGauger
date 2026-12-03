@@ -4,8 +4,8 @@ Input is the ungated strategy's causal, minute-close liquidation NAV, not
 a market direction label. A future controller may supply validated settings
 and a manual command through the same pure interface.
 """
-from dataclasses import dataclass
-from datetime import timedelta
+from dataclasses import dataclass, asdict
+from datetime import datetime, timedelta
 from math import isfinite
 from collections import deque
 from strategy_lab_v2_replay import replay_v3_strategy_v2
@@ -82,71 +82,81 @@ def reference_marks(result,costs):
         yield ReferenceMark(p.at,(p.nav_nok-close_cost)/scale,p.lots,completed,reset)
         previous=p
 
-def gate_trace(marks,config):
-    """Only past/current observations; hysteresis with minimum open duration.
+class GateMachine:
+    """Shared streaming and historical hysteresis; bounded serializable state."""
+    def __init__(self,config,state=None):
+        self.config=config
+        state=state or {}
+        stamp=lambda x: datetime.fromisoformat(x) if x else None
+        self.history=deque(ReferenceMark(stamp(m["at"]),m["equity"],m["lots"],
+            m.get("completed_net"),m.get("reset",False)) for m in state.get("history",()))
+        self.episodes=deque((stamp(t),n) for t,n in state.get("episodes",()))
+        self.opened=stamp(state.get("opened"))
+        self.positive=stamp(state.get("positive"))
+        self.negative=stamp(state.get("negative"))
+        self.previous=stamp(state.get("previous"))
+        self.allowed=bool(state.get("allowed",False))
 
-    Attack requires rolling positive liquidation P/L and completed winners.
-    Release requires rolling loss or >=2 losses among the last three episodes.
-    Data loss resets evidence and closes AUTO, regardless of hold.
-    Manual OPEN/CLOSED only controls this PAPER filter; it is not order authority.
-    """
-    history=deque()
-    episodes=deque()
-    opened=None
-    positive=None
-    negative=None
-    previous=None
-    allowed=False
-    out=[]
-    for m in marks:
-        if previous is not None and m.at<=previous:
+    def dump(self):
+        def stamp(x):return x.isoformat() if x else None
+        return dict(history=[dict(**{**asdict(m),"at":stamp(m.at)}) for m in self.history],
+            episodes=[(stamp(t),n) for t,n in self.episodes],
+            opened=stamp(self.opened),positive=stamp(self.positive),
+            negative=stamp(self.negative),previous=stamp(self.previous),
+            allowed=self.allowed)
+
+    def advance(self,m):
+        config=self.config
+        if self.previous is not None and m.at<=self.previous:
             raise ValueError("reference marks must be strictly increasing")
-        reset=m.reset or previous is None or m.at-previous!=timedelta(minutes=1)
+        reset=m.reset or self.previous is None or m.at-self.previous!=timedelta(minutes=1)
         if reset or not isfinite(m.equity):
-            history.clear();episodes.clear()
-            opened=positive=negative=None
-            allowed=False
-        previous=m.at
+            self.history.clear();self.episodes.clear()
+            self.opened=self.positive=self.negative=None
+            self.allowed=False
+        self.previous=m.at
         if not isfinite(m.equity):
-            out.append(GateMark(m.at,False,False,None,0,0,"DATA_MISSING"))
-            continue
-        history.append(m)
+            return GateMark(m.at,False,False,None,0,0,"DATA_MISSING")
+        self.history.append(m)
         cutoff=m.at-timedelta(minutes=config.window)
-        while len(history)>1 and history[1].at<=cutoff:
-            history.popleft()
+        while len(self.history)>1 and self.history[1].at<=cutoff:
+            self.history.popleft()
         if m.completed_net is not None and isfinite(m.completed_net) and not reset:
-            episodes.append((m.at,m.completed_net))
-        while episodes and episodes[0][0]<=cutoff:
-            episodes.popleft()
-        wins=sum(n>0 for _,n in episodes)
-        losses=sum(n<0 for _,n in episodes)
-        net=m.equity-history[0].equity if history[0].at<=cutoff else None
+            self.episodes.append((m.at,m.completed_net))
+        while self.episodes and self.episodes[0][0]<=cutoff:
+            self.episodes.popleft()
+        wins=sum(n>0 for _,n in self.episodes)
+        losses=sum(n<0 for _,n in self.episodes)
+        net=m.equity-self.history[0].equity if self.history[0].at<=cutoff else None
         if config.mode!="AUTO":
-            allowed=config.mode=="OPEN"
+            self.allowed=config.mode=="OPEN"
             reason="MANUAL_"+config.mode
         elif net is None:
-            allowed=False
+            self.allowed=False
             reason="WARMUP"
         else:
-            favorable=net>config.threshold and wins>=config.winners
             adverse=net < -config.threshold or (config.loss_episode_veto and
-                sum(n<0 for _,n in list(episodes)[-3:])>=2)
-            # Conflict cannot qualify as favorable.
-            favorable=favorable and not adverse
-            positive=(positive or m.at) if favorable else None
-            negative=(negative or m.at) if adverse else None
-            if not allowed and positive is not None and m.at-positive>=timedelta(minutes=config.attack):
-                allowed=True
-                opened=m.at
-                negative=None
-            if allowed and negative is not None and opened is not None and (
-                m.at-opened>=timedelta(minutes=config.hold) and
-                m.at-negative>=timedelta(minutes=config.release)):
-                allowed=False
-                opened=positive=None
-            reason="OPEN" if allowed else "BLOCKED"
-        out.append(GateMark(m.at,allowed,not bool(m.lots),net,wins,losses,reason))
-    return tuple(out)
+                sum(n<0 for _,n in list(self.episodes)[-3:])>=2)
+            favorable=net>config.threshold and wins>=config.winners and not adverse
+            self.positive=(self.positive or m.at) if favorable else None
+            self.negative=(self.negative or m.at) if adverse else None
+            if not self.allowed and self.positive is not None and m.at-self.positive>=timedelta(minutes=config.attack):
+                self.allowed=True
+                self.opened=m.at
+                self.negative=None
+            if self.allowed and self.negative is not None and self.opened is not None and (
+                m.at-self.opened>=timedelta(minutes=config.hold) and
+                m.at-self.negative>=timedelta(minutes=config.release)):
+                self.allowed=False
+                self.opened=self.positive=None
+            reason="OPEN" if self.allowed else "BLOCKED"
+        return GateMark(m.at,self.allowed,not bool(m.lots),net,wins,losses,reason)
+
+
+def gate_trace(marks,config):
+    """Only past/current observations; same state machine as forward PAPER."""
+    machine=GateMachine(config)
+    return tuple(machine.advance(mark) for mark in marks)
 
 def expansion_allowed(trace,at,position,target,*,require_reference_flat=True):
     """Only fresh own decisions; optionally require a flat virtual reference."""
