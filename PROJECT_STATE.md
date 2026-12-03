@@ -2,6 +2,12 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-03 · V3 filter track closeout / organization backlog
+
+- PR #911 merged after 3455 tests passed; all five PG Railway services SUCCESS on journal SHA 92bef578f352cceee67ad82af078a314aeb634c1. Continuous Phase Resonance is available in V3/TradingDesk as PAPER-only opt-in (off by default); no real activated sampling or P/L yet verified. #910 UI deployed. No LIVE logic/authority, service count or trading settings changed.
+- V3 historical Impulse Exit V1/V2 now has a bounded 1/3/6h archive comparison in shared controls. Same forward PAPER reducer with injected immutable data readers, two independent flat-start accounts, exact UIC/asset type and canonical instrument, 2s clock, actual archived BBO source/receipt timestamps, no interpolated quotes. V1 actual detector vs V2 fixed research defaults selectable; separate scenario latency/slippage/fee, no double spread deduction, explicit quote coverage, last fresh common mark, fills/exits/veto/expiry/drawdown, no forced liquidation. Canonical bars may have later revisions; completed-bar cutoff is not proof of historical receipt provenance. Normalized points only. No finance/FX, no actual Saxo fills, no LIVE enablement or claim of profitable settings. Tests cover synthetic adverse shock, source bounds, missing BBO, correct hour clock. CI and runtime user click pending.
+- Cleanup inventory and next-session priority order: `docs/V3_REORGANIZATION_BACKLOG_20261203.md`. 17 older open PRs include alternate research and separate safety work; do not indiscriminately merge/delete. Old one-commit phase branch superseded by #911, V4 research navigation and overlapping research surfaces remain for planned cleanup. No destructive cleanup in this round.
+
 ## 2026-12-03 · Continuous Phase Resonance for V3 PAPER
 
 - PR #910 merged after CI 3451 passed. #909 deployed; all three registered PAPER pairs report NORMALIZED_PAPER; this is a loop status, not verified trade execution or profitability.
