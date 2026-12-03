@@ -61,6 +61,28 @@ if universe=="LIVE Mirror Lab":
         st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
         st.caption("SIM-kontant er ikke NAV. Scenarioer trenger eksplisitte instrumenttermer; støtter først MACD+Stoch V2.1 og R/E V3 med valgfri Impulse Exit. Andre modifikatorer er ikke støttet. Ingen automatisk LIVE-promotering.")
         st.info("Evolusjon er ikke aktivert: både eksekvering og kontoregnskap må bestå uavhengig LIVE/SIM-validering.")
+    st.divider()
+    st.subheader("Kontinuerlig filtereffekt · PAPER")
+    st.caption("Uavhengige virtuelle kontoer med og uten eksterne filtre, samme instrument og strategiklokker. "
+               "Referansen handler også når STOPP eller regimefilter blokkerer den filtrerte banen. "
+               "Fast normalisert scenario: én punktverdi per tranche, 5s antatt eksekusjon, "
+               "observert bid/ask, ingen ekstra gebyrer, slippage, finansiering eller valuta. "
+               "Ikke NOK, kontoavkastning eller validert LIVE-samsvar.")
+    from forward_filter_pair_v1 import pair_snapshot
+    try:
+        pairs=pair_snapshot()
+        if pairs is None:
+            st.info("PAPER-ledger ikke tilgjengelig ennå.")
+        elif not pairs:
+            st.info("Ingen aktive PAPER-par med støttet konfigurasjon og fersk BBO ennå.")
+        else:
+            st.dataframe(pd.DataFrame(pairs),hide_index=True,use_container_width=True)
+            st.caption("Netto er estimert likvidasjonsverdi ved felles fersk BBO. Manglende/stale markering "
+                       "er ukjent, ikke null. Innstillinger er frosset per par; endring starter ny "
+                       "epoke. Beholdning og hendelser overlever omstart, men uteblitte sykluser "
+                       "rekonstrueres ikke. Phase Resonance er foreløpig kun historisk.")
+    except Exception:
+        st.warning("PAPER-rapport midlertidig utilgjengelig.")
     st.stop()
 if universe=="AEn Core · Adaptive Engine":
     render_aen_core_lab_v1()
