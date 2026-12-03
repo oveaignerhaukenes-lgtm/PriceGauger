@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `b6a3fc9178c53a8029571f21fcee42e97190e454`
+Latest tracked main commit: `dcf8db14d4a02bb0c978b824adf1b36830c6ed25`
 
 ## Recent main commits
 
+- 2026-12-03 [`dcf8db14d4`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dcf8db14d4a02bb0c978b824adf1b36830c6ed25) — V3 PAPER: persistent Phase Resonance gate on independent reference (#911)
 - 2026-12-03 [`b6a3fc9178`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/b6a3fc9178c53a8029571f21fcee42e97190e454) — V3: historical and continuous PAPER filter effect per instance (#910)
 - 2026-12-03 [`7ddc8a3f5a`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/7ddc8a3f5a8fdd84cda0ad9cd892db8179f95762) — PAPER: align stale strategy policy defaults with LIVE loaders (#909)
 - 2026-12-03 [`1c8b55688f`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/1c8b55688f00197b37151be23c7182bda9f9db00) — PAPER: Persistent independent forward filter reference pairs (#908)
@@ -46,6 +47,5 @@ Latest tracked main commit: `b6a3fc9178c53a8029571f21fcee42e97190e454`
 - 2026-11-19 [`fade627056`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/fade6270566cbc444e0e452d7b8e5011c72d72ed) — feat(saxo): attribute measured REST quota usage to caller modules (#869)
 - 2026-11-19 [`55f1ecfbc5`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/55f1ecfbc509df08914fec32aaad634b2efee600) — fix(v3): treat Saxo order HTTP 429 as definitive rejection (#868)
 - 2026-11-19 [`1cae540e27`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/1cae540e2713a1f3961ada7baeba29ab820f9de3) — Research: impulse strength and clusters to later price paths (#867)
-- 2026-11-19 [`dfd3f2abe0`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dfd3f2abe0cc2660131fad8f35ead81f07a05021) — Markedsfilter: egen menyside med modulstrøm, status og statistikk (#866)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
