@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `6862e974d95c1c2e531453712949649779892018`
+Latest tracked main commit: `1c8b55688f00197b37151be23c7182bda9f9db00`
 
 ## Recent main commits
 
+- 2026-12-03 [`1c8b55688f`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/1c8b55688f00197b37151be23c7182bda9f9db00) — PAPER: Persistent independent forward filter reference pairs (#908)
 - 2026-12-03 [`6862e974d9`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/6862e974d95c1c2e531453712949649779892018) — Mirror: initialize evidence tables before cold-start audit (#907)
 - 2026-12-03 [`609fdb8be3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/609fdb8be385eaacf86f3809e7ee5841eb3dc412) — PAPER: Historical filter effect and matched cost accounting (#906)
 - 2026-12-03 [`a92bfea443`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/a92bfea443c12c4e65bbb878c539e51e4b3dcbf6) — PAPER: Classic coherence reducer, Impulse Exit v2 and mirror telemetry startup (#905)
@@ -46,6 +47,5 @@ Latest tracked main commit: `6862e974d95c1c2e531453712949649779892018`
 - 2026-11-19 [`dfd3f2abe0`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dfd3f2abe0cc2660131fad8f35ead81f07a05021) — Markedsfilter: egen menyside med modulstrøm, status og statistikk (#866)
 - 2026-11-19 [`4349c587b7`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/4349c587b7bcf9682f8109d9cb24c197ad3a2931) — feat: show observed Saxo REST calls and rate-limit quotas (#865)
 - 2026-11-19 [`f5c3a36196`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/f5c3a3619607733123b888e7431c7eeaf406e8bb) — feat(v3): guarded strategy STOP GO and causal state observer (#864)
-- 2026-11-19 [`d2e975f89a`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/d2e975f89a4c6aad69fc7284e6dc2eea3d94d56b) — perf(v3): bootstrap protective risk schema once per PostgreSQL worker (#861)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
