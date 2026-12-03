@@ -2,6 +2,12 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-03 · Continuous independent filter references (PAPER)
+
+- User confirmed strategy must keep simulated trading during blocked execution. Separate normalized forward pair, independent of calibrated LIVE Mirror terms and actual account cash. `forward_filter_pair_v1.py` uses shared existing mirror reducer with injected separate CAS ledger writer, never writes LIVE or calibrated mirror event tables. Both lanes start flat at same prospective timestamp, exact product and configuration, same frozen BBO execution assumptions. Reference strips external STOP/regime/impulse modifier in its private config; filtered lane retains them. Internal strategy clocks and base strategy remain identical. Supported first: Classic 2.1 and V3 directional split variants. Up to 8 active registered pairs in existing LiveSimLab worker, no new service.
+- Normalized one point per .01 virtual tranche, max 10 tranches (existing mirror reducer), 5s latency, 10s maximum quote wait, executable observed bid/ask, no extra fee/slippage/funding/FX. Synthetic capacity deliberately nonbinding in ordinary prices; no account return or empirical live calibration claim. Persist own inventory, pending intent, events and fill timestamps across restart. A configuration change/disable starts or retires an immutable comparison epoch; missed cycles are not retrospectively invented. UI LIVE Mirror Lab displays current matched liquidation P/L and delta only with fresh common BBO. No Phase Resonance forward controller yet; its historical reference remains independent. No automatic LIVE strategy, filter or order changes. CI/deploy/actual forward evidence pending at authorship.
+- Historical effect PR #906 merged with 3443 tests passed. PR #905 merged and Railway worker startup log confirms telemetry running. Actual calibrated mirror remains WAIT_TERMS_OR_POLICY; missing verified fill basis cannot be presented as 96% trade/fill parity. PR #907 addresses cold-start missing evidence tables; no changes to rate limits or broker authority.
+
 ## 2026-12-03 · Historical filter effect (PAPER)
 
 - Operator accepts the observed ~96% conditional decision agreement as sufficient to move forward; do not expend significant effort chasing 98%. This is not an independent trade/fill agreement score. Keep LIVE behavior unchanged; address obvious sync/cost discrepancies only.
