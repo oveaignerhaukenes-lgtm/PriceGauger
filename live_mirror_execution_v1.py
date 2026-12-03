@@ -123,8 +123,8 @@ def decide_target(cfg, account, source, closed, observations, *, now, terms, mar
                                           max_inventory=terms.minimum_lots*10))
     if key != "macd-stoch-v2-1":
         args.update(source_bars=source,market_name=market,
-                    regime_timeframe_minutes=int(settings["regime_timeframe"][:-1]),
-                    exit_timeframe_minutes=int(settings["exit_timeframe"][:-1]))
+                    regime_timeframe_minutes=60 if settings["regime_timeframe"]=="1h" else int(settings["regime_timeframe"][:-1]),
+                    exit_timeframe_minutes=60 if settings["exit_timeframe"]=="1h" else int(settings["exit_timeframe"][:-1]))
     result=SUPPORTED[key](**args)
     raw=result.target.amount
     target=raw
