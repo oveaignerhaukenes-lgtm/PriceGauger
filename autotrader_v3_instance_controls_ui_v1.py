@@ -214,11 +214,14 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
             st.warning('Filterstatus/utilgjengelig: '+type(exc).__name__)
     st.page_link('pages/0_Markedsfilter.py',
                  label='🚦 Regimevalg · BULL/BEAR/SIDEWAYS og kun medgang')
-    from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect
+    from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect,render_v3_phase_paper
     render_v3_forward_effect(instance,config)
     if st.toggle('Vis historisk filtertest og Phase Resonance · PAPER',
                  key=f'{key_prefix}:filter-effect-visible:{trader_id}'):
         render_v3_historical_effect(instance,config,key_prefix=key_prefix)
+    if st.toggle('Konfigurer kontinuerlig Phase Resonance · PAPER',
+                 key=f'{key_prefix}:phase-forward-visible:{trader_id}'):
+        render_v3_phase_paper(instance,config,key_prefix=key_prefix)
     with st.expander('Unngå tap V1 · Saxo datakontroll (kun lesing)',expanded=False):
         st.caption(
             'Kontroller eksakt konto og instrument mot Saxo LIVE med kun GET. '

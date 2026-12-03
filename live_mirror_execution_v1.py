@@ -228,7 +228,7 @@ def _impulse(cfg, account, previous, now, db_path, cache):
     return evidence,memory
 
 
-def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None):
+def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None,entry_gate=None):
     # PAPER lanes may reuse the identical reducer with a separate ledger.
     # Default retains the original Mirror persistence and behavior.
     persist = _update if persist is None else persist
@@ -283,6 +283,13 @@ def _advance(session,row,cfg,terms,now,db_path,cache,*,persist=None):
             action=evidence.status
             reason=detail
         approved=adjusted.amount
+    # Optional research entry gate never intercepts a reduction or an exit.
+    if (entry_gate is not None and abs(approved)>abs(account.inventory)+1e-9
+            and approved*account.inventory>=0
+            and not entry_gate(account.inventory,approved)):
+        approved=account.inventory
+        action="PHASE_GATE_VETO"
+        reason="PAPER phase gate: "+str(reason)
     event=dict(bar=bar,decided_at=now.isoformat(),raw=raw,approved=approved,
                inventory_before=account.inventory,action=action,reason=reason)
     if evidence is not None:

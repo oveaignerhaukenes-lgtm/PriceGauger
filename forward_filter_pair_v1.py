@@ -17,6 +17,8 @@ from database import connect, run_postgres_schema_once_v1
 from live_mirror_registry_v1 import mirror_snapshot, _json, _stamp
 from live_mirror_broker_v1 import MirrorAccount, MirrorTerms
 from live_mirror_execution_v1 import _advance, _policy, _quotes, support_reason
+from phase_resonance_forward_v1 import (load_phase_configs, phase_model, sample_phase,
+    phase_allows, read_phase_state)
 
 LOGGER=logging.getLogger(__name__)
 MODEL="forward-filter-pair-normalized-v1"
@@ -84,7 +86,7 @@ def _sessions(db_path):
         return [dict(r) for r in db.execute(
             "SELECT * FROM pg_forward_filter_pair_session_v1 WHERE active=TRUE").fetchall()]
 
-def _start(row,now,db_path):
+def _start(row,now,db_path,model=MODEL):
     pair="filter-pair:"+uuid4().hex
     clock=now.isoformat()
     with connect(db_path) as db:
@@ -94,7 +96,7 @@ def _start(row,now,db_path):
                  active,last_bar,state_json,pending_json,last_status,revision,last_fill_at)
                 VALUES(?,?,?,?,?,?,?,?,TRUE,?,?,NULL,'WARMUP',0,NULL)
                 ON CONFLICT DO NOTHING""",
-                (pair+":"+lane,pair,row["mirror_id"],row["instance_id"],lane,MODEL,
+                (pair+":"+lane,pair,row["mirror_id"],row["instance_id"],lane,model,
                  _json(asdict(TERMS)),clock,clock,_json(asdict(MirrorAccount(SEED)))))
             if added.rowcount!=1:
                 raise RuntimeError("pair enrollment conflict; roll back both lanes")
@@ -149,12 +151,15 @@ def run_filter_pair_cycle(*,db_path="pricegauger.db",now=None):
         return {"status":"STALE_REFERENCE","processed":0}
     ensure_pair_schema(db_path)
     active={r["instance_id"]:r for r in refs}
+    phases=load_phase_configs(db_path=db_path)
+    def phase_for(row):
+        return phases.get((row["instance_id"],(json.loads(row["config_json"]).get("strategy") or {}).get("strategy_key")))
     groups={}
     for s in _sessions(db_path):
         groups.setdefault(s["instance_id"],[]).append(s)
     for identity,group in list(groups.items()):
         r=active.get(identity)
-        if not r or any(s["mirror_id"]!=r["mirror_id"] or s["model"]!=MODEL
+        if not r or any(s["mirror_id"]!=r["mirror_id"] or s["model"]!=phase_model(MODEL,phase_for(r))
                         or s["terms_json"]!=_json(asdict(TERMS)) for s in group):
             for pair in {s["pair_id"] for s in group}:
                 _retire(pair,"CONFIG_CHANGED_OR_INACTIVE",db_path)
@@ -175,22 +180,52 @@ def run_filter_pair_cycle(*,db_path="pricegauger.db",now=None):
             except ValueError:
                 statuses[identity]="WAIT_POLICY"
                 continue
+            phase=phase_for(row)
             group=groups.get(identity,[])
             if not group:
                 if not _fresh_quote(row,now):
                     statuses[identity]="WAIT_BBO"
                     continue
-                _start(row,now,db_path)
+                _start(row,now,db_path,phase_model(MODEL,phase))
                 statuses[identity]="PAIR_STARTED"
                 continue
             if {s["lane"] for s in group}!=set(LANES) or len(group)!=2 or len({s["pair_id"] for s in group})!=1:
                 statuses[identity]="INCOMPLETE_PAIR"
                 continue
-            for session in sorted(group,key=lambda s:LANES.index(s["lane"])):
-                lane_cfg=reference_config(cfg) if session["lane"]=="REFERENCE" else cfg
-                # Independent virtual accounts and pending intents; only
-                # immutable market features/quotes may be shared.
-                processed+=int(_advance(session,row,lane_cfg,TERMS,now,db_path,cache,persist=_persist))
+            reference,filtered=sorted(group,key=lambda s:LANES.index(s["lane"]))
+            changed=_advance(reference,row,reference_config(cfg),TERMS,now,db_path,cache,persist=_persist)
+            processed+=int(changed)
+            gate=None
+            if phase is not None:
+                mark=None
+                try:
+                    if changed:
+                        with connect(db_path) as db:
+                            fresh=db.execute("SELECT * FROM pg_forward_filter_pair_session_v1 WHERE session_id=?",
+                                (reference["session_id"],)).fetchone()
+                        reference=dict(fresh) if fresh else reference
+                    # Only actual currently available BBO. One shared mark per minute.
+                    minute=now.replace(second=0,microsecond=0)
+                    previous=read_phase_state(reference["pair_id"],db_path=db_path)
+                    if previous and _stamp(previous["minute"])==minute:
+                        from phase_resonance_forward_v1 import _mark
+                        mark=_mark(previous)
+                    elif now-minute<=timedelta(seconds=25):
+                        qs=_quotes(cfg,now-timedelta(seconds=10),now,db_path)
+                        q=max((q for q in qs if q.at<=q.received_at<=now and
+                               q.received_at-q.at<=timedelta(seconds=5)),
+                              key=lambda q:(q.received_at,q.at),default=None)
+                        mark=sample_phase(session=reference,config=phase,now=now,
+                            terms=TERMS,quote=q,db_path=db_path)
+                except Exception as exc:
+                    previous=_LAST_ERROR_LOG.get(identity)
+                    if previous is None or now-previous>=timedelta(seconds=30):
+                        LOGGER.warning("PAPER phase evidence unavailable type=%s",type(exc).__name__)
+                        _LAST_ERROR_LOG[identity]=now
+                # Missing phase evidence blocks only expansions; reference and exits continue.
+                gate=lambda position,target:phase_allows(mark,phase,now,position,target)
+            kwargs={"entry_gate":gate} if phase is not None else {}
+            processed+=int(_advance(filtered,row,cfg,TERMS,now,db_path,cache,persist=_persist,**kwargs))
             statuses[identity]="NORMALIZED_PAPER"
         except Exception as exc:
             statuses[identity]="PAIR_ERROR"
@@ -251,5 +286,14 @@ def pair_snapshot(*,db_path="pricegauger.db",now=None,instance_id=None):
         row["effekt_netto"]=(marks["FILTERED"]-marks["REFERENCE"]
                               if len(marks)==2 else None)
         row["bbo_tid"]=q.received_at.isoformat() if q is not None else None
+        row["phase_enabled"]=":phase:" in group[0]["model"]
+        row["phase_status"]="OFF"
+        if row["phase_enabled"]:
+            try:
+                evidence=read_phase_state(group[0]["pair_id"],db_path=db_path)
+                row["phase_status"]=(json.loads(evidence["mark_json"])["reason"] if evidence and
+                    now-timedelta(seconds=90)<=_stamp(evidence["observed_at"])<=now else "WAIT_FRESH_EVIDENCE")
+            except Exception:
+                row["phase_status"]="UNKNOWN"
         out.append(row)
     return out

@@ -2,6 +2,12 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-03 · Continuous Phase Resonance for V3 PAPER
+
+- PR #910 merged after CI 3451 passed. #909 deployed; all three registered PAPER pairs report NORMALIZED_PAPER; this is a loop status, not verified trade execution or profitability.
+- Phase Resonance now opt-in per exact V3 instance + runtime strategy in shared V3 controls, OFF by default, separate PAPER settings/state tables. GateMachine shares hysteresis with historical gate_trace and serializes bounded history, episode outcomes, timers; same normalized BBO reference account marks as forward pairs, only actual prospective observations within first 25s of minute, no retrospective reconstruction. Missing/stale evidence closes expansion permission; reductions and exits exempt. Reference remains independent even if phase closed, filtered path retains STOP/regime/impulse. Changes start a fresh comparison epoch, prior ledger retained. Supports existing three Mirror strategies only, no new LIVE modifier, no Saxo calls or LIVE config changes. Forward phase P/L is combined external-filter effect, not an isolated marginal phase effect. CI/deploy and real activated phase sampling not yet verified. Do not enable phase for a user without explicit settings.
+- Historical second-scale Impulse Exit needs a bounded independent archived-BBO replay; no minute OHLC proxy. Future cleanup: canonical V3 product UI vs research-only V4/V5; reconcile open older PRs and duplicated settings before deleting any paths or removing services.
+
 ## 2026-12-03 · V3-native filter research controls
 
 - Operator confirmed V3 is the current product and V4 is a future architecture. Shared V3 controls (Fleet + TradingDesk) and Markedsfilter expose per-instance forward combined-filter PAPER metrics and manual historical effect for current strategy/clocks, exact subscribed canonical instrument. Historical scenarios isolate a hypothetical fixed regime policy (enforced even if saved OFF/SHADOW), constant STOP, or Phase Resonance with editable research settings. Uses two independent pure V3 OHLC replays; no historical second-scale Impulse Exit, actual fills, financing or FX; normalized 1 point/tranche, max 10, next-minute open and artificial gap flatten. Unsupported minute strategy/mode not claimed. No writes to LIVE config, authority, broker or order path.

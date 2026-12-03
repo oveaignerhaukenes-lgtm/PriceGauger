@@ -10,6 +10,8 @@ from phase_resonance_gate_v01 import GateConfig
 from strategy_lab_v2_replay import PURE_V3,ReplayCostsV2,MAX_FILTER_EFFECT_BARS
 from v3_historical_filter_replay_v1 import compare_v3_filter
 from forward_filter_pair_v1 import pair_snapshot
+from live_mirror_execution_v1 import SUPPORTED
+from phase_resonance_forward_v1 import load_phase_setting, save_phase_setting
 
 def render_v3_forward_effect(instance,config):
     try:
@@ -29,9 +31,45 @@ def render_v3_forward_effect(instance,config):
                    " · alle aktive eksterne filtre samlet, ikke individuell kausal effekt. "
                    "Normaliserte poeng; antatt 5s eksekusjon, ikke kontoavkastning.")
         st.caption(f"Virtuell beholdning uten/med: {row['reference_trancher']:g} / {row['filtered_trancher']:g} trancher. "
-                   f"Status: {row['reference_status']} / {row['filtered_status']}.")
+                   f"Status: {row['reference_status']} / {row['filtered_status']}. "
+                   f"Phase Resonance: {row.get('phase_status','OFF')}.")
     except Exception:
         st.caption("Løpende PAPER-filtereffekt midlertidig utilgjengelig.")
+
+def render_v3_phase_paper(instance,config,*,key_prefix):
+    runtime=strategy_v3(config.strategy_key).runtime_key or config.strategy_key
+    if runtime not in SUPPORTED or config.control_mode!="Manuell":
+        st.caption("Kontinuerlig Phase Resonance støttes foreløpig bare av Classic 2.1 og V3 LONG/SHORT.")
+        return
+    prefix=f"{key_prefix}:phase-forward:{instance.instance_id}:{runtime}:"
+    try:
+        enabled,saved=load_phase_setting(instance.instance_id,runtime)
+    except Exception:
+        st.warning("PAPER faseinnstillinger utilgjengelige.")
+        return
+    st.caption("Aktiv PAPER-port: "+(saved.mode if enabled else "AV")+
+               ". Endring starter ny sammenligningsepoke; eksisterende historikk beholdes. "
+               "Dette styrer ikke LIVE og krever ingen Saxo-kall.")
+    with st.form(prefix+"form"):
+        active=st.checkbox("Aktiver Phase Resonance i kontinuerlig PAPER",enabled)
+        mode=st.selectbox("Modus",("AUTO","OPEN","CLOSED"),index=("AUTO","OPEN","CLOSED").index(saved.mode))
+        c=st.columns(3)
+        w=c[0].number_input("Vindu (min)",2,120,saved.window)
+        a=c[1].number_input("Attack (min)",1,60,saved.attack)
+        r=c[2].number_input("Release (min)",1,60,saved.release)
+        c=st.columns(3)
+        h=c[0].number_input("Hold (min)",0,120,saved.hold)
+        t=c[1].number_input("Netto terskel (pkt)",0.,100.,saved.threshold)
+        n=c[2].number_input("Vinnende runder",0,10,saved.winners)
+        flat=st.checkbox("Krev flat virtuell referanse",saved.require_reference_flat)
+        loss=st.checkbox("Veto ved to av tre tap",saved.loss_episode_veto)
+        if st.form_submit_button("Lagre PAPER-faseport"):
+            try:
+                save_phase_setting(instance.instance_id,runtime,active,
+                    GateConfig(w,a,r,h,t,n,mode,flat,loss))
+                st.success("PAPER-innstillinger lagret. LIVE er uendret.")
+            except Exception:
+                st.warning("PAPER-innstillingene kunne ikke lagres.")
 
 def render_v3_historical_effect(instance,config,*,key_prefix,default_kind="REGIME",policy=None):
     runtime=strategy_v3(config.strategy_key).runtime_key or config.strategy_key
