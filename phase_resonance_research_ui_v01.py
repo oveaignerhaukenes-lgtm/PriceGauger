@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from canonical_market_bars_v2 import CanonicalMarketBarStoreV2
 from instrument_registry_v2 import resolve_instrument_source_v2
-from strategy_lab_v2_replay import ReplayCostsV2, replay_v3_strategy_v2
+from strategy_lab_v2_replay import ReplayCostsV2, replay_v3_strategy_v2, MAX_FILTER_EFFECT_BARS
 from phase_resonance_gate_v01 import GateConfig, compare, MINUTE_CONFIGS
 from phase_resonance_batch_v01 import CLOCKS, run_day, summarize
 from historical_filter_effect_v1 import historical_effect
@@ -94,7 +94,8 @@ def render_phase_resonance_research():
             costs=ReplayCostsV2(point_value_nok=1.,spread_bps=spread,variable_fee_bps=fee_bps,
                 fixed_fee_nok=fixed_fee,lot_step=1.,max_lots=3.,starting_nav_nok=1000000.,source="POINT_SCENARIO")
             args=dict(bars=bars,costs=costs,strategy_key=LONG_KEY_V3_PRICE_HIST if side=="LONG" else SHORT_KEY_V3_PRICE_HIST,
-                      timeframe=tf,regime_timeframe=regime,exit_timeframe=exit_tf)
+                      timeframe=tf,regime_timeframe=regime,exit_timeframe=exit_tf,
+                      max_bars=MAX_FILTER_EFFECT_BARS)
             cfg=GateConfig(window,attack,release,hold,threshold,winners,mode,strict,loss_veto)
             cache={}
             with st.spinner("Uavhengig ufiltrert og filtrert replay"):
