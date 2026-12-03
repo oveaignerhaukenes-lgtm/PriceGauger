@@ -71,3 +71,20 @@ def test_reference_config_does_not_mutate_filter_or_strategy():
     assert cfg["stop"]["mode"]=="STOP" and ref["stop"]=={}
     assert cfg["strategy"]["modifiers_json"]!='[]' and ref["strategy"]["modifiers_json"]=='[]'
     assert ref["strategy"]["strategy_key"]==cfg["strategy"]["strategy_key"]
+
+
+def test_stale_strategy_policy_uses_live_defaults_only_in_paper(tmp_path,monkeypatch):
+    cfg=json.loads(row(T)["config_json"])
+    cfg["stop"]["strategy_key"]="old-strategy"
+    cfg["regime"]={"strategy_key":"old-strategy","mode":"LIVE"}
+    normalized=p.paper_policy_config(cfg)
+    assert normalized["stop"]=={} and normalized["regime"]=={}
+    assert cfg["stop"]["mode"]=="STOP" and cfg["regime"]["mode"]=="LIVE"
+    cfg["stop"]={"strategy_key":"macd-stoch-v2-1","mode":"invalid"}
+    with pytest.raises(ValueError):
+        p.paper_policy_config(cfg)
+    cfg["stop"]={"strategy_key":"old-strategy","mode":"STOP"}
+    rec=row(T)
+    rec["config_json"]=json.dumps(cfg)
+    monkeypatch.setattr(p,"mirror_snapshot",lambda **kw:[rec])
+    assert p.run_filter_pair_cycle(db_path=str(tmp_path/"p.db"),now=T)["instances"]["i"]=="PAIR_STARTED"
