@@ -98,6 +98,7 @@ TRAILING=frozenset(("macd-flip","macd","macd-stoch-v1","macd-stoch-v2",
 PERIODS={"1m":1,"2m":2,"3m":3,"5m":5,"10m":10,"15m":15,"30m":30,"1h":60}
 MIN_HISTORY=45
 MAX_BARS=3000
+MAX_FILTER_EFFECT_BARS=11520
 
 
 def utc(raw)->datetime:
@@ -194,11 +195,11 @@ class ReplayResultV2:
     cost_source:str
 
 
-def _segments(bars):
+def _segments(bars, *, max_bars=MAX_BARS):
     """Reject duplicate and malformed source data; gaps reset indicator state."""
     ordered=sorted(bars,key=lambda b:utc(b.bar_time))
-    if len(ordered)>MAX_BARS:
-        raise ValueError(f"replay limited to {MAX_BARS} historical 1m bars")
+    if len(ordered)>max_bars:
+        raise ValueError(f"replay limited to {max_bars} historical 1m bars")
     result=[]; segment=[];prev=None
     for bar in ordered:
         t=utc(bar.bar_time)
@@ -272,7 +273,8 @@ def _call_strategy(key,target,obs,prev,bars,source,peak_state,config,market,regi
 
 def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                           timeframe:str="2m",regime_timeframe:str="30m",
-                          exit_timeframe:str="2m",entry_gate=None,decision_cache=None)->ReplayResultV2:
+                          exit_timeframe:str="2m",entry_gate=None,decision_cache=None,
+                          max_bars:int=MAX_BARS)->ReplayResultV2:
     """Full replay, no SQL. An order from candle T fills at T+1m OPEN only.
 
     A reversal first closes at the next open. Re-entry cannot fill before a
@@ -300,7 +302,9 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
             decision_cache["_context"]=(bars,identity)
         elif decision_cache["_context"][0] is not bars or decision_cache["_context"][1]!=identity:
             raise ValueError("decision cache context mismatch")
-    segments=_segments(bars)
+    if type(max_bars) is not int or not 1<=max_bars<=MAX_FILTER_EFFECT_BARS:
+        raise ValueError("invalid bounded replay size")
+    segments=_segments(bars,max_bars=max_bars)
     if sum(len(x) for x in segments)<MIN_HISTORY:
         raise ValueError("Not enough real 1m candles for technical warmup")
     nav=float(costs.starting_nav_nok)
@@ -414,7 +418,7 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                             and not entry_gate(closed, position, target)):
                         target=position
                         sig="PHASE_GATE_VETO"
-                        reason="PAPER phase gate: " + str(reason)
+                        reason="PAPER entry gate: " + str(reason)
                     if abs(target-position)>1e-9:
                         pending=(target,reason)
                     else:pending=None
