@@ -153,7 +153,7 @@ def run_filter_pair_cycle(*,db_path="pricegauger.db",now=None):
     active={r["instance_id"]:r for r in refs}
     phases=load_phase_configs(db_path=db_path)
     def phase_for(row):
-        return phases.get((row["instance_id"],json.loads(row["config_json"])["strategy"]["strategy_key"]))
+        return phases.get((row["instance_id"],(json.loads(row["config_json"]).get("strategy") or {}).get("strategy_key")))
     groups={}
     for s in _sessions(db_path):
         groups.setdefault(s["instance_id"],[]).append(s)
