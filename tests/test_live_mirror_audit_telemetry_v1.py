@@ -57,3 +57,14 @@ def test_optional_audit_is_durably_throttled_even_on_no_match(tmp_path):
     assert collect_one_audit(db_path=path,now=NOW+timedelta(seconds=1),fetch=fetch)=="VERIFIED:0"
     assert collect_one_audit(db_path=path,now=NOW+timedelta(seconds=2),fetch=fetch)=="THROTTLED"
     assert len(calls)==1 and calls[0]["account_id"]=="acc"
+
+
+def test_audit_before_first_telemetry_event_is_empty_not_missing_table(tmp_path):
+    path=str(tmp_path/"cold.db")
+    with connect(path) as db:
+        db.execute("""CREATE TABLE autotrader_v3_execution_events(request_key TEXT,instance_id TEXT,
+            account_id TEXT,uic INTEGER,asset_type TEXT,broker_order_id TEXT,side TEXT,
+            amount REAL,executed_at TEXT)""")
+    assert collect_one_audit(db_path=path,now=NOW,active_only=True,
+        fetch=lambda *args,**kwargs: pytest.fail("unexpected audit"))=="NO_MISSING_FILLS"
+    assert calibration_samples(instance_id="a",db_path=path)==((),0)
