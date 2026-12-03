@@ -155,9 +155,9 @@ def expansion_allowed(trace,at,position,target,*,require_reference_flat=True):
     mark=trace.get(at)
     return bool(mark and mark.allowed and (position or mark.reference_flat or not require_reference_flat))
 
-def compare(*,bars,costs,strategy_key,timeframe,regime_timeframe,exit_timeframe,config,reference=None,decision_cache=None):
+def compare(*,bars,costs,strategy_key,timeframe,regime_timeframe,exit_timeframe,config,reference=None,decision_cache=None,max_bars=3000):
     args=dict(bars=bars,costs=costs,strategy_key=strategy_key,timeframe=timeframe,
-              regime_timeframe=regime_timeframe,exit_timeframe=exit_timeframe)
+              regime_timeframe=regime_timeframe,exit_timeframe=exit_timeframe,max_bars=max_bars)
     reference=reference if reference is not None else replay_v3_strategy_v2(**args,decision_cache=decision_cache)
     trace=gate_trace(reference_marks(reference,costs),config)
     by_time={m.at:m for m in trace}
