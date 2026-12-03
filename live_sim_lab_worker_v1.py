@@ -265,10 +265,12 @@ def run_live_mirror_loop(*,db_path,stop_event,interval=2.0):
     from live_mirror_execution_v1 import run_mirror_execution_cycle
     from live_mirror_calibration_v1 import observed_scenario_terms
     from live_mirror_comparison_v1 import refresh_comparisons
+    from forward_filter_pair_v1 import run_filter_pair_cycle
     observed={}
     next_calibration=0.0
     next_reference=0.0
     last_log=0.0
+    last_pair_log=0.0
     LOGGER.info("LIVE_MIRROR research loop started")
     while not stop_event.is_set():
         started=time.monotonic()
@@ -295,6 +297,16 @@ def run_live_mirror_loop(*,db_path,stop_event,interval=2.0):
             if started-last_log>=30.0:
                 LOGGER.warning("LIVE_MIRROR unavailable error_type=%s",type(exc).__name__)
                 last_log=started
+        # Separate normalized PAPER ledger; never blocked by calibrated terms.
+        try:
+            pair_result=run_filter_pair_cycle(db_path=db_path)
+            if started-last_pair_log>=30.0:
+                LOGGER.info("FORWARD_FILTER_PAIR %s",json.dumps(pair_result,separators=(",",":")))
+                last_pair_log=started
+        except Exception as exc:
+            if started-last_pair_log>=30.0:
+                LOGGER.warning("FORWARD_FILTER_PAIR unavailable type=%s",type(exc).__name__)
+                last_pair_log=started
         stop_event.wait(max(.1,interval-(time.monotonic()-started)))
 
 
