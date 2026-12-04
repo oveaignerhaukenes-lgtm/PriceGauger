@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `32ca153aecabe95ed6adf204c6a38f8db0a6faa3`
+Latest tracked main commit: `c2e28c54394e57b4755e595cffd06613413eca3d`
 
 ## Recent main commits
 
+- 2026-12-04 [`c2e28c5439`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/c2e28c54394e57b4755e595cffd06613413eca3d) — Impulse Exit: release on verified BBO recovery (#915)
 - 2026-12-04 [`32ca153aec`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/32ca153aecabe95ed6adf204c6a38f8db0a6faa3) — V3: kompakt kontrollpanel uten gamle forsøkssnarveier (#914)
 - 2026-12-04 [`3a35479a83`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/3a35479a831b19340ded65a55fb79a20d05fdbac) — Organisering: V3 drift, analyse, forskning og legacy (#913)
 - 2026-12-03 [`9f5d6d5038`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/9f5d6d50380db6bc8303756485b8acd52505eb7a) — V3 PAPER: archived BBO Impulse Exit A/B and cleanup inventory (#912)
@@ -46,6 +47,5 @@ Latest tracked main commit: `32ca153aecabe95ed6adf204c6a38f8db0a6faa3`
 - 2026-11-19 [`204f1bed81`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/204f1bed818a44617964ea5514b862c6a7b1aca8) — Limit exit protection PAPER analysis to selected trading day
 - 2026-11-19 [`956fda21f3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/956fda21f313a220822fe1e71ca35a5a0dc57b7f) — Add read-only, cost-aware regime profit-protection PAPER tests
 - 2026-11-19 [`c862149b1d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/c862149b1d4ecbaa392cb55f59e4f42937e97d8f) — Merge pull request #870 from oveaignerhaukenes-lgtm/fix/v3-idle-saxo-poll-60s-20261119
-- 2026-11-19 [`38c70827ad`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/38c70827ad5328db5126b0502a93d837933c0270) — Reduce V3 idle Saxo GET polls to 60s; verify exact truth before LIVE POST
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
