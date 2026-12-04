@@ -65,7 +65,7 @@ def render_v3_fleet_management_v1():
     gate_lights=load_v3_stop_go_lights_v1(tuple(
         (r[0].instance_id,r[1].strategy_key,r[3].live_armed) for r in rows))
     st.caption('Handler 24t inkluderer eventuelle tidligere strategier.')
-    st.caption('KJØR/STOPP viser inngangspausen; øvrige risikovern gjelder.')
+    st.caption('🟢 KJØR / 🔴 STOPP: innganger tillatt/pauset. ⚪ AV/UKJENT: inaktiv/uavklart.')
     m=st.columns(4); m[0].metric('Instanser',len(rows)); m[1].metric('LIVE',sum(r[3].live_armed for r in rows)); m[2].metric('SIM',sum(r[3].sim_armed for r in rows)); m[3].metric('Handler 24t',sum(r[8] for r in rows))
     comparable=[
         {'label':f'{account_names.get(r[0].account_id) or r[0].account_id} · {r[0].market_name}',
@@ -81,7 +81,7 @@ def render_v3_fleet_management_v1():
                     unsafe_allow_html=True)
     else:
         st.info('Ingen åpen P/L med verifisert valuta å sammenligne.')
-    st.caption('Urealisert P/L i verifisert kontovaluta; valutaer summeres ikke på tvers.')
+    st.caption('P/L er urealisert, i verifisert kontovaluta; valutaer summeres ikke på tvers.')
     if unverified:
         st.caption(f'{unverified} instans(er) har P/L med uavklart enhet '
                    'og er utelatt fra beløpsdiagrammet; kontokortet viser råverdien.')
