@@ -167,11 +167,10 @@ def test_foreign_currency_not_allowed_to_probe_product():
     assert b.calls==["accounts"]
 
 
-def test_readonly_ui_is_on_demand_inside_shared_instance_controls():
+def test_obsolete_diagnostic_removed_from_shared_controls():
     controls=Path("autotrader_v3_instance_controls_ui_v1.py").read_text()
     fleet=Path("autotrader_v3_fleet_ui_v1.py").read_text()
-    assert "diagnose_saxo_avoid_loss_v1(" in controls
-    assert "key=f'{key_prefix}:avoid-loss-readonly:{trader_id}'" in controls
-    assert "if st.button(" in controls
+    assert "diagnose_saxo_avoid_loss_v1(" not in controls
+    assert "avoid-loss-readonly" not in controls
+    assert "Unngå tap V1 · Saxo datakontroll" not in controls
     assert "render_v3_instance_controls_v1(item" in fleet
-    assert "LIVE-gate: LUKKET" in controls
