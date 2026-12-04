@@ -211,7 +211,7 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
                  label='Regimefilter')
     from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect,render_v3_phase_paper
     render_v3_forward_effect(instance,config)
-    with st.expander('Filtre · PAPER',expanded=False):
+    if st.toggle('Filtre · PAPER',key=f'{key_prefix}:filter-panel:{trader_id}'):
         view=st.radio('Visning',('Historisk effekt','Phase Resonance'),horizontal=True,
                       key=f'{key_prefix}:filter-view:{trader_id}')
         if view=='Historisk effekt':
@@ -461,6 +461,7 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     if flash_key in st.session_state:
         st.success(st.session_state.pop(flash_key))
     st.markdown('**Ordrekontroll**')
+    st.caption('Reset lukker ALDRI en Saxo-posisjon.')
     from autotrader_v3_order_guard_v1 import pending_order as pending_order_v3
     from autotrader_v3_operator_order_recovery_v1 import (
         OrderRecoveryDeniedV3, documented_saxo_rate_limit_v3,
