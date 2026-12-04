@@ -16,3 +16,20 @@ def test_v3_daily_controls_are_compact_and_keep_separate_safety_authorities():
     assert "reset_account_loss_lock_v3(" in source
     assert "Bruk på denne instansen" in source
     assert "place_order(" not in source
+
+
+def test_controls_grouped_and_order_warning_not_hidden():
+    source=Path("autotrader_v3_instance_controls_ui_v1.py").read_text()
+    markers=("**Strategi og kapital**","'Kontrollmodus'","'Budsjett (NOK)'",
+             "**Filtre og modifikatorer**","label='Regimefilter'",
+             "for item in other_modifiers:","if 'whipsaw' in config.modifiers:",
+             "'Bruk på denne instansen'","**Handelsstyring · LIVE**",
+             "if recovery_pending:","Inngangspause · LIVE",
+             "Slå LIVE av · behold posisjon","Slå LIVE på","**Filteranalyse · PAPER**",
+             "render_v3_forward_effect(instance,config)","st.expander('Vedlikehold'",
+             "'Kontroller Saxo / frigi ordrelås'","'Fjern fra AutoTrader'")
+    indices=[source.index(m) for m in markers]
+    assert indices==sorted(indices)
+    # The pause action must not overwrite the config used by LIVE activation.
+    assert "mode=pause_mode" in source
+    assert "desired='GO'" not in source
