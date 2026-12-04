@@ -3,9 +3,10 @@ import streamlit as st
 from frozen_market_strategies_ui_v01 import render_frozen_market_research
 from phase_resonance_research_ui_v01 import render_phase_resonance_research
 
-st.set_page_config(page_title="AutoTrader V4 · Strategier",layout="wide",initial_sidebar_state="collapsed")
-st.title("AutoTrader V4 · Strategier")
-st.caption("Eksperimentelle, mekaniske strategier · PAPER · ingen LIVE-ordrer")
+st.set_page_config(page_title="Strategiforskning · V4",layout="wide",initial_sidebar_state="collapsed")
+st.title("Strategiforskning · V4")
+st.caption("Forskningsspor · PAPER · ingen LIVE-ordrer. AutoTrader V3 er hovedplattformen for drift og filterinnstillinger.")
+st.page_link("pages/0_AutoTrader_V3.py",label="AutoTrader V3 · driftskontroller")
 market_tab, phase_tab = st.tabs(("Market Reversal", "Phase Resonance Gate"))
 with market_tab:
     render_frozen_market_research()
