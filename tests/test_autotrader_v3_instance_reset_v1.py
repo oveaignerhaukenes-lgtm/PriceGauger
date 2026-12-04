@@ -125,4 +125,5 @@ def test_fleet_and_tradingdesk_share_canonical_per_instance_reset():
     assert "render_v3_instance_controls_v1(item" in fleet
     assert 'mark_order_v3(' not in page
     assert 'state="REJECTED"' not in page
-    assert "Kontrollert reset/avstemming" in page
+    assert "render_v3_fleet_management_v1()" in page
+    assert "Kontroller Saxo / frigi ordrelås" in controls

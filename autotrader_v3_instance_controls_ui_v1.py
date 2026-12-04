@@ -168,8 +168,7 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     active_label=strategy_display_label_v3(config.strategy_key,config.timeframe,config.regime_timeframe,config.exit_timeframe)
     st.markdown(f'### {account_title} · {instance.market_name}')
     st.caption(
-        f'Aktiv nå: {active_label} · konto {instance.account_id} · UIC {instance.uic} · '
-        f'V3 {trader_id[:8]} · {instance.asset_type} · instrument {instance.instrument_id}'
+        f'{active_label} · UIC {instance.uic}'
     )
     truth=load_v3_live_truth_v1(
         instance_id=trader_id,account_id=str(instance.account_id),
@@ -187,25 +186,21 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     else:
         st.caption(truth.reason + (f' · {truth.detail}' if truth.detail else ''))
     st.caption('Siste bekreftede handel: '+(truth.last_execution or 'ingen tilgjengelig i eventloggen'))
-    st.caption('Tallene er forrige worker-heartbeat, ikke en sanntids-Saxo-posisjonsforespørsel.')
-    with st.expander('Stopp/kjør-filter · manuell nødstopp',expanded=False):
+
+    with st.expander('Inngangspause · LIVE',expanded=False):
         from autotrader_v3_trade_filter_v1 import (
             load_trade_filter_v1,set_trade_filter_v1,
         )
         try:
             filter_state=load_trade_filter_v1(
                 instance_id=trader_id,strategy_key=config.strategy_key)
-            st.write('🔴 STOPP' if filter_state.mode=='STOP' else '🟢 KJØR')
-            st.caption('STOPP sperrer alle nye OPEN/ADD for denne strategien, '
-                       'også når ordren allerede er under Saxo precheck. '
-                       'Nødvendige CLOSE/REDUCE og eksisterende risikovern beholdes. '
-                       'Ordre som allerede er sendt til Saxo, kanselleres ikke. '
-                       'Regimefilterets egne BULL/BEAR/SIDEWAYS-valg vises under Markedsfilter.')
+            st.write('🔴 Innganger pauset (STOPP)' if filter_state.mode=='STOP' else '🟢 Innganger tillatt (KJØR)')
+            st.caption('Pauser nye OPEN/ADD; CLOSE/REDUCE fortsetter. Allerede sendte ordre kanselleres ikke.')
             confirmed=st.checkbox(
                 'Jeg bekrefter at jeg vil endre dette LIVE-filteret',
                 key=f'{key_prefix}:filter-confirm:{trader_id}')
             desired='GO' if filter_state.mode=='STOP' else 'STOP'
-            if st.button('Gjenoppta KJØR' if desired=='GO' else 'Aktiver STOPP',
+            if st.button('Gjenoppta innganger' if desired=='GO' else 'Pause innganger',
                 key=f'{key_prefix}:filter-set:{trader_id}',disabled=not confirmed):
                 set_trade_filter_v1(instance_id=trader_id,
                     strategy_key=config.strategy_key,mode=desired)
@@ -213,65 +208,16 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
         except Exception as exc:
             st.warning('Filterstatus/utilgjengelig: '+type(exc).__name__)
     st.page_link('pages/0_Markedsfilter.py',
-                 label='🚦 Regimevalg · BULL/BEAR/SIDEWAYS og kun medgang')
+                 label='Regimefilter')
     from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect,render_v3_phase_paper
     render_v3_forward_effect(instance,config)
-    if st.toggle('Vis historisk filtertest og Phase Resonance · PAPER',
-                 key=f'{key_prefix}:filter-effect-visible:{trader_id}'):
-        render_v3_historical_effect(instance,config,key_prefix=key_prefix)
-    if st.toggle('Konfigurer kontinuerlig Phase Resonance · PAPER',
-                 key=f'{key_prefix}:phase-forward-visible:{trader_id}'):
-        render_v3_phase_paper(instance,config,key_prefix=key_prefix)
-    with st.expander('Unngå tap V1 · Saxo datakontroll (kun lesing)',expanded=False):
-        st.caption(
-            'Kontroller eksakt konto og instrument mot Saxo LIVE med kun GET. '
-            'Rapporterer faste felt- og feilkoder uten konto-ID, beløp eller '
-            'posisjonsidentifikatorer. Ingen handler, ordre-precheck, '
-            'lagring eller aktivering. En vellykket kontroll gir IKKE LIVE-tillatelse.'
-        )
-        if st.button(
-            'Les og valider Saxo-feltene nå',
-            key=f'{key_prefix}:avoid-loss-readonly:{trader_id}',
-        ):
-            try:
-                from autotrader_v3_avoid_loss_diagnostics_v1 import diagnose_saxo_avoid_loss_v1
-                report=diagnose_saxo_avoid_loss_v1(
-                    broker=configured_live_pilot_client_v3(),
-                    account_id=str(instance.account_id),
-                    uic=int(instance.uic),
-                    asset_type=str(instance.asset_type),
-                )
-                st.write(f'**{report.status}** · {report.phase} · {report.code}')
-                st.caption(
-                    'Verifiserte felt: ' +
-                    (', '.join(report.observed) if report.observed else 'ingen')
-                )
-                st.caption('LIVE-gate: LUKKET. Dette er kun en skrivebeskyttet diagnose.')
-            except Exception as exc:
-                st.error(
-                    'Saxo-diagnosen ble avbrutt: '+type(exc).__name__
-                    +' (ingen ordre eller endringer utført).'
-                )
-    st.caption(
-        "Forsøksoppsett: Fast Exit S10/R30 + Volatility Pause er inspirert "
-        "av LAB-varianten, men LIVE-motoren bruker Aen#2.1 Fast Exit og "
-        "er ikke en matematisk identisk LAB-strategi."
-    )
-    if st.button(
-        "Forhåndsvelg Fast Exit S10/R30 + Volatility Pause",
-        key=f'{key_prefix}:preset-fast-exit-10-30:{trader_id}',
-        help="Setter bare verdier i skjemaet. Ingen LIVE-konfigurasjon "
-             "lagres, og ingen ordrer opprettes uten et separat lagreklikk.",
-    ):
-        st.session_state[f'{key_prefix}:strategy:{trader_id}']='aen21-sticky-fast-exit'
-        st.session_state[f'{key_prefix}:timeframe:{trader_id}']='10m'
-        st.session_state[f'{key_prefix}:regime-timeframe:{trader_id}']='30m'
-        st.session_state[f'{key_prefix}:mod:{trader_id}:volatility-pause']=True
-        st.rerun()
-    st.caption("MACD Flip · V3 er separat fra MACD Trailing · Legacy og følger V2s rene kryss-signaler. Valg eller lagring alene aktiverer ikke LIVE.")
-    st.caption("AEn Core: fem valgbare V3 LIVE-varianter (Hold, Histogram, Hysteresis, MACD+Stoch og Adaptive Hold). "
-               "Foreløpig én ny handelsenhet og fast 5m-struktur; ingen AEn-pyramidering eller Impulse Detector. "
-               "AI Manager kan legges på som LIVE-modifikator.")
+    if st.toggle('Filtre · PAPER',key=f'{key_prefix}:filter-panel:{trader_id}'):
+        view=st.radio('Visning',('Historisk effekt','Phase Resonance'),horizontal=True,
+                      key=f'{key_prefix}:filter-view:{trader_id}')
+        if view=='Historisk effekt':
+            render_v3_historical_effect(instance,config,key_prefix=key_prefix)
+        else:
+            render_v3_phase_paper(instance,config,key_prefix=key_prefix)
     # These are display-only presets: canonical saved strategy keys still point
     # to existing deterministic V3 engines. PreCross models are NOT implemented.
     base_keys=tuple(x.key for x in STRATEGIES_V3)
@@ -311,29 +257,6 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     if 'exit_timeframe' in suggested:
         st.session_state[f'{key_prefix}:exit-timeframe:{trader_id}']=suggested['exit_timeframe']
     st.session_state[viewed_key]=selected
-    if strategy in ("hunter-tick-v1","rabid-dog-tick-v1"):
-        st.info(
-            "Hunter/Rabid Dog: ekte Saxo 1s bid/ask, kun Tech100 UIC 4912. "
-            "Maks én Saxo-minstetranche. V3 CLOSE → FLAT-bekreftelse → OPEN, "
-            "ingen direktesnuordre. Rabid Dog har konservativ faktisk ordrekvote. "
-            "Lagring aktiverer ikke LIVE automatisk."
-        )
-    if strategy in ("impulse-catcher-long-v1","impulse-catcher-short-v1",
-                    "impulse-catcher-long-v1-1","impulse-catcher-short-v1-1",
-                    "impulse-catcher-long-v1-2","impulse-catcher-short-v1-2",
-                    "impulse-catcher-long-v1-3","impulse-catcher-short-v1-3",
-                     "impulse-catcher-long-v1-4","impulse-catcher-short-v1-4"):
-        st.info(
-            "Impulse Catcher: 3/10 sekunders prisimpulser fra ekte Saxo BBO; "
-            "kun LONG/FLAT eller SHORT/FLAT (minste tranche). "
-            "Egen strategisk tapsgrense er AV; Account Loss Lock kan velges "
-            "separat. Fjern andre modifikatorer for ren PAPER/LIVE-sammenligning. "
-            "Sett signalperioden til 1m i skjemaet (selve motoren bruker 1s). "
-            "v1.1 tillater 8s kort datastillhet og leser opptil 120s etterslep. "
-            "v1.2 venter 6s før normal exit; v1.3 krever dessuten bekreftet "
-            "støyjustert retrace i 3s. Akutt motrykk er fortsatt umiddelbart. "
-            "Lagring aktiverer ikke LIVE; eksisterende konto må først sjekkes."
-        )
     if strategy in ("impulse-catcher-long-v1-4","impulse-catcher-short-v1-4"):
         from autotrader_ic14_ui import render_ic14
         if st.button("Åpne Signal Studio · full bredde",key=f'{key_prefix}:ic14-studio:{trader_id}'):
@@ -341,23 +264,13 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
             st.session_state["ic14:studio:requested_strategy"]=strategy
             st.switch_page("pages/0_IC14_Control.py")
         render_ic14(trader_id,strategy,prefix=key_prefix)
-    if strategy in ("hyper-chase-10s-fast","hyper-chase-10s-filtered"):
-        st.info(
-            "HyperVigilant 10s: ekte Saxo 1s bid/ask. Straks motsatt "
-            "retningsmål ved bekreftet 10s impuls, men Saxo-beskyttet "
-            "CLOSE → FLAT-bekreftelse → OPEN kan ta lengre enn 10s. "
-            "Kun Tech100 med tilstrekkelig 1s-feed; valg lagrer/aktiverer "
-            "aldri LIVE automatisk."
-        )
     if is_ai_preset:
         # Preset is a recipe, not an independent new engine. Force the visible
         # time and AI toggle before those widgets are constructed this run.
         chosen=PRESETS_BY_KEY_V3[selected]
         st.session_state[f'{key_prefix}:timeframe:{trader_id}']=chosen.timeframe
         st.session_state[f'{key_prefix}:mod:{trader_id}:ai-loss-manager']=True
-        st.info(f"{chosen.label}: bruker eksisterende {strategy} og "
-                "AI Loss Manager · LIVE. Ingen ny PreCross-strategi; "
-                "lagres først når du trykker «Bruk på denne instansen».")
+        st.caption('AI-oppsettet bruker valgt basisstrategi med AI Loss Manager.')
     # One context-sensitive help control serves every catalog strategy.
     # Keep the actual names and summaries in the canonical registry to avoid
     # TradingDesk vs fleet discrepancies.
@@ -365,10 +278,7 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     with a.popover("❔", help="Hva gjør den valgte strategien?"):
         st.markdown(f"**{help_spec.label}**")
         st.write(help_spec.description)
-        st.caption(
-            "Signalperiode velges separat. Nye strategier endrer ingen "
-            "eksisterende LIVE-konto før du uttrykkelig lagrer/aktiverer dem."
-        )
+
     timeframe=b.selectbox(
         'Signalperiode (S)', TIMEFRAMES_V3, index=TIMEFRAMES_V3.index(
             PRESETS_BY_KEY_V3[selected].timeframe if is_ai_preset else config.timeframe),
@@ -401,10 +311,9 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     if not spec.runtime_ready: st.warning('Denne strategien er SIM/sammenlignbar, men ikke runtime-klar for LIVE.')
     p1,p2=st.columns(2); budget=p1.number_input('Budsjett (NOK)',min_value=100.0,value=float(policy.budget_nok if policy else 2000),step=100.0,key=f'{key_prefix}:budget:{trader_id}'); exposure=p2.slider('Eksponering (%)',1,100,int(policy.exposure_pct if policy else 100),key=f'{key_prefix}:exposure:{trader_id}')
     st.caption(f'LIVE kapitalgrense: {float(budget)*float(exposure)/100.0:,.0f} NOK · håndheves mot Saxo precheck (margin/cash).')
-    st.markdown('**Options / modifiers · nyeste endring øverst**')
+    st.markdown('**Modifikatorer**')
     enabled=[]
-    st.caption("Nyeste kodeoppdatering eller lagrede endring øverst. Logg viser vurderingstilstander, "
-               "ikke ubekreftede Saxo-fills. Brytere må lagres med «Bruk på denne instansen».")
+    st.caption('Lagre endringer med «Bruk på denne instansen».')
     other_modifiers=sorted_modifiers_by_last_change_v3(
         trader_id,MODIFIERS_V3)
     for item in other_modifiers:
@@ -518,12 +427,6 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
                          key=f'{key_prefix}:whip-authorize:{trader_id}'):
                 set_whipsaw_live_approval_v3(trader_id,True)
                 st.rerun()
-    if 'volatility-pause' in config.modifiers:
-        st.caption(
-            "Volatility Pause er aktiv i denne instansens LIVE-config: "
-            "blokkerer nye innganger/ADD ved HIGH_VOL. "
-            "Utganger og reduksjoner er alltid tillatt."
-        )
     if 'account-loss-lock' in config.modifiers:
         with st.expander("Account Loss Lock · manuell gjenaktivering",expanded=False):
             st.warning("Låsen kan bare nullstilles etter at Saxo bekrefter FLAT "
@@ -557,15 +460,8 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     flash_key=f'{key_prefix}:flash:{trader_id}'
     if flash_key in st.session_state:
         st.success(st.session_state.pop(flash_key))
-    st.markdown('**Instans-recovery**')
-    st.caption(
-        'Kontroller V3-ordrelås og faktisk Saxo-posisjon uten å slette '
-        'ordre-/handelshistorikk. Gamle, verifisert usendte RESERVED og '
-        'dokumenterte Saxo HTTP 429 RateLimitExceeded kan frigjøres etter '
-        'fersk Saxo-kontroll. Andre UNKNOWN, SUBMITTING og SUBMITTED forblir '
-        'sperret. Strategi, konto, budsjett og LIVE PÅ/AV beholdes. '
-        'Reset lukker ALDRI en Saxo-posisjon.'
-    )
+    st.markdown('**Ordrekontroll**')
+    st.caption('Reset lukker ALDRI en Saxo-posisjon.')
     from autotrader_v3_order_guard_v1 import pending_order as pending_order_v3
     from autotrader_v3_operator_order_recovery_v1 import (
         OrderRecoveryDeniedV3, documented_saxo_rate_limit_v3,
@@ -608,7 +504,7 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     recovery_key=f'{key_prefix}:recovery-result:{trader_id}'
     if recovery_key in st.session_state:
         st.success(st.session_state.pop(recovery_key))
-    st.markdown('**Execution authority**')
+    st.markdown('**LIVE**')
     if authority.live_armed:
         st.success(f'LIVE PÅ · {account_title} · {active_label} · UIC {instance.uic}')
         st.caption('Slå LIVE av stopper nye AutoTrader-ordrer. Eksisterende Saxo-posisjon beholdes.')
@@ -641,7 +537,7 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
 
     st.divider()
     st.markdown('**Instans**')
-    st.caption('Fjerning deaktiverer bare instansen i fleet-listen. Historikk, config og execution-audit beholdes.')
+
     if st.button(
         'Fjern fra AutoTrader',
         width='stretch',

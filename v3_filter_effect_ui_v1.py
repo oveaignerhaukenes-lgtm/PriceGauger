@@ -27,12 +27,12 @@ def render_v3_forward_effect(instance,config):
                 ("reference_netto","filtered_netto","effekt_netto")):
             value=row.get(key)
             col.metric(label,"Ukjent" if value is None else f"{value:+.2f} pkt")
-        st.caption("PAPER siden "+str(row["startet"])+" · BBO "+str(row.get("bbo_tid") or "mangler")+
-                   " · alle aktive eksterne filtre samlet, ikke individuell kausal effekt. "
-                   "Normaliserte poeng; antatt 5s eksekusjon, ikke kontoavkastning.")
-        st.caption(f"Virtuell beholdning uten/med: {row['reference_trancher']:g} / {row['filtered_trancher']:g} trancher. "
-                   f"Status: {row['reference_status']} / {row['filtered_status']}. "
-                   f"Phase Resonance: {row.get('phase_status','OFF')}.")
+        st.caption("PAPER · samlet filtereffekt i poeng, ikke NOK · siden "+str(row["startet"]))
+        with st.expander("PAPER-detaljer",expanded=False):
+            st.caption("BBO "+str(row.get("bbo_tid") or "mangler")+" · antatt 5s eksekusjon.")
+            st.caption(f"Virtuell beholdning uten/med: {row['reference_trancher']:g} / {row['filtered_trancher']:g} trancher. "
+                       f"Status: {row['reference_status']} / {row['filtered_status']}. "
+                       f"Phase Resonance: {row.get('phase_status','OFF')}.")
     except Exception:
         st.caption("Løpende PAPER-filtereffekt midlertidig utilgjengelig.")
 
@@ -47,9 +47,8 @@ def render_v3_phase_paper(instance,config,*,key_prefix):
     except Exception:
         st.warning("PAPER faseinnstillinger utilgjengelige.")
         return
-    st.caption("Aktiv PAPER-port: "+(saved.mode if enabled else "AV")+
-               ". Endring starter ny sammenligningsepoke; eksisterende historikk beholdes. "
-               "Dette styrer ikke LIVE og krever ingen Saxo-kall.")
+    st.caption("PAPER: "+(saved.mode if enabled else "AV")+
+               " · lagring starter ny måleperiode. LIVE påvirkes ikke.")
     with st.form(prefix+"form"):
         active=st.checkbox("Aktiver Phase Resonance i kontinuerlig PAPER",enabled)
         mode=st.selectbox("Modus",("AUTO","OPEN","CLOSED"),index=("AUTO","OPEN","CLOSED").index(saved.mode))
