@@ -187,37 +187,8 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
         st.caption(truth.reason + (f' · {truth.detail}' if truth.detail else ''))
     st.caption('Siste bekreftede handel: '+(truth.last_execution or 'ingen tilgjengelig i eventloggen'))
 
-    with st.expander('Inngangspause · LIVE',expanded=False):
-        from autotrader_v3_trade_filter_v1 import (
-            load_trade_filter_v1,set_trade_filter_v1,
-        )
-        try:
-            filter_state=load_trade_filter_v1(
-                instance_id=trader_id,strategy_key=config.strategy_key)
-            st.write('🔴 Innganger pauset (STOPP)' if filter_state.mode=='STOP' else '🟢 Innganger tillatt (KJØR)')
-            st.caption('Pauser nye OPEN/ADD; CLOSE/REDUCE fortsetter. Allerede sendte ordre kanselleres ikke.')
-            confirmed=st.checkbox(
-                'Jeg bekrefter at jeg vil endre dette LIVE-filteret',
-                key=f'{key_prefix}:filter-confirm:{trader_id}')
-            desired='GO' if filter_state.mode=='STOP' else 'STOP'
-            if st.button('Gjenoppta innganger' if desired=='GO' else 'Pause innganger',
-                key=f'{key_prefix}:filter-set:{trader_id}',disabled=not confirmed):
-                set_trade_filter_v1(instance_id=trader_id,
-                    strategy_key=config.strategy_key,mode=desired)
-                st.rerun()
-        except Exception as exc:
-            st.warning('Filterstatus/utilgjengelig: '+type(exc).__name__)
-    st.page_link('pages/0_Markedsfilter.py',
-                 label='Regimefilter')
-    from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect,render_v3_phase_paper
-    render_v3_forward_effect(instance,config)
-    if st.toggle('Filtre · PAPER',key=f'{key_prefix}:filter-panel:{trader_id}'):
-        view=st.radio('Visning',('Historisk effekt','Phase Resonance'),horizontal=True,
-                      key=f'{key_prefix}:filter-view:{trader_id}')
-        if view=='Historisk effekt':
-            render_v3_historical_effect(instance,config,key_prefix=key_prefix)
-        else:
-            render_v3_phase_paper(instance,config,key_prefix=key_prefix)
+    st.divider()
+    st.markdown('**Strategi og kapital**')
     # These are display-only presets: canonical saved strategy keys still point
     # to existing deterministic V3 engines. PreCross models are NOT implemented.
     base_keys=tuple(x.key for x in STRATEGIES_V3)
@@ -309,9 +280,17 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
             st.caption(f'Aktiv nå: {active_label}')
     spec=next(x for x in STRATEGIES_V3 if x.key==strategy)
     if not spec.runtime_ready: st.warning('Denne strategien er SIM/sammenlignbar, men ikke runtime-klar for LIVE.')
+    mode=st.selectbox(
+        'Kontrollmodus', CONTROL_MODES_V3, index=CONTROL_MODES_V3.index(config.control_mode),
+        format_func=lambda value: value if value in LIVE_CONTROL_MODES_V3 else f'{value} · ikke LIVE',
+        key=f'{key_prefix}:mode:{trader_id}',
+    )
     p1,p2=st.columns(2); budget=p1.number_input('Budsjett (NOK)',min_value=100.0,value=float(policy.budget_nok if policy else 2000),step=100.0,key=f'{key_prefix}:budget:{trader_id}'); exposure=p2.slider('Eksponering (%)',1,100,int(policy.exposure_pct if policy else 100),key=f'{key_prefix}:exposure:{trader_id}')
     st.caption(f'LIVE kapitalgrense: {float(budget)*float(exposure)/100.0:,.0f} NOK · håndheves mot Saxo precheck (margin/cash).')
-    st.markdown('**Modifikatorer**')
+    st.divider()
+    st.markdown('**Filtre og modifikatorer**')
+    st.page_link('pages/0_Markedsfilter.py',
+                 label='Regimefilter')
     enabled=[]
     st.caption('Lagre endringer med «Bruk på denne instansen».')
     other_modifiers=sorted_modifiers_by_last_change_v3(
@@ -355,11 +334,55 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
                 trader_id=trader_id,modifier_key=item.key,
                 modifier_label=item.label,account_id=str(instance.account_id),
                 uic=int(instance.uic),asset_type=str(instance.asset_type))
-    mode=st.selectbox(
-        'Kontrollmodus', CONTROL_MODES_V3, index=CONTROL_MODES_V3.index(config.control_mode),
-        format_func=lambda value: value if value in LIVE_CONTROL_MODES_V3 else f'{value} · ikke LIVE',
-        key=f'{key_prefix}:mode:{trader_id}',
-    )
+    if 'whipsaw' in config.modifiers:
+        approved=is_whipsaw_live_approved_v3(trader_id)
+        if approved:
+            st.success("LIVE Whipsaw Detector godkjent på denne instansen.")
+            if st.button("Tilbakekall Whipsaw LIVE-godkjenning",
+                         key=f'{key_prefix}:whip-revoke:{trader_id}'):
+                set_whipsaw_live_approval_v3(trader_id,False)
+                st.rerun()
+        else:
+            st.warning(
+                "Whipsaw er valgt i config, men mangler separat LIVE-godkjenning. "
+                "Nye innganger og ADD holdes sperret til du godkjenner. "
+                "REDUCE og CLOSE tillates fortsatt."
+            )
+            if st.button("Godkjenn Whipsaw Detector for LIVE på denne instansen",
+                         key=f'{key_prefix}:whip-authorize:{trader_id}'):
+                set_whipsaw_live_approval_v3(trader_id,True)
+                st.rerun()
+    if 'account-loss-lock' in config.modifiers:
+        with st.expander("Account Loss Lock · manuell gjenaktivering",expanded=False):
+            st.warning("Låsen kan bare nullstilles etter at Saxo bekrefter FLAT "
+                       "og eksakt, pålitelig kontoverdi er tilgjengelig. "
+                       "Deaktivering av modifikatoren fjerner ikke historisk lås.")
+            confirmed=st.checkbox("Jeg ønsker eksplisitt ny risikoepoke etter kontroll",
+                                  key=f'{key_prefix}:loss-reset-confirm:{trader_id}')
+            if st.button("Nullstill tapslås",disabled=not confirmed,
+                         key=f'{key_prefix}:loss-reset:{trader_id}'):
+                from datetime import datetime,timezone
+                from autotrader_v3_protective_live_v1 import reset_account_loss_lock_v3
+                from autotrader_v3_modifier_audit_v1 import record_modifier_operator_event_v3
+                try:
+                    broker=configured_live_pilot_client_v3()
+                    if broker is None: raise ValueError("Saxo tilkobling mangler")
+                    accounts=[x for x in broker.accounts()
+                              if str(x.get("AccountId") or "")==str(instance.account_id)]
+                    if len(accounts)!=1: raise ValueError("Saxo-konto kan ikke verifiseres")
+                    currency=str(accounts[0].get("Currency") or "").upper()
+                    context=f"{instance.account_id}|{int(instance.uic)}|{instance.asset_type}|{currency}"
+                    reset_account_loss_lock_v3(
+                        trader_id=trader_id,context=context,account_id=str(instance.account_id),
+                        uic=int(instance.uic),asset_type=str(instance.asset_type),
+                        broker=broker,now=datetime.now(timezone.utc))
+                    record_modifier_operator_event_v3(
+                        trader_id=trader_id,modifier_key='account-loss-lock',
+                        status='MANUAL_RESET',detail='Exact Saxo FLAT + fresh NAV verified')
+                    st.success("Tapslås tilbakestilt. LIVE-arming og andre grenser er uendret.")
+                except Exception as exc:
+                    st.error("Kunne ikke nullstille tapslås: "+str(exc)[:200])
+
     selected_strategy,selected_timeframe,selected_modifiers=resolve_selector_draft_v3(
         selector_key=selected,timeframe=timeframe,modifiers=tuple(enabled))
     desired=AutoTraderConfigV3(
@@ -409,59 +432,11 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
         st.session_state[f'{key_prefix}:flash:{trader_id}']=f'Aktiv config lagret: {desired_label}'
         st.rerun()
 
-    if 'whipsaw' in config.modifiers:
-        approved=is_whipsaw_live_approved_v3(trader_id)
-        if approved:
-            st.success("LIVE Whipsaw Detector godkjent på denne instansen.")
-            if st.button("Tilbakekall Whipsaw LIVE-godkjenning",
-                         key=f'{key_prefix}:whip-revoke:{trader_id}'):
-                set_whipsaw_live_approval_v3(trader_id,False)
-                st.rerun()
-        else:
-            st.warning(
-                "Whipsaw er valgt i config, men mangler separat LIVE-godkjenning. "
-                "Nye innganger og ADD holdes sperret til du godkjenner. "
-                "REDUCE og CLOSE tillates fortsatt."
-            )
-            if st.button("Godkjenn Whipsaw Detector for LIVE på denne instansen",
-                         key=f'{key_prefix}:whip-authorize:{trader_id}'):
-                set_whipsaw_live_approval_v3(trader_id,True)
-                st.rerun()
-    if 'account-loss-lock' in config.modifiers:
-        with st.expander("Account Loss Lock · manuell gjenaktivering",expanded=False):
-            st.warning("Låsen kan bare nullstilles etter at Saxo bekrefter FLAT "
-                       "og eksakt, pålitelig kontoverdi er tilgjengelig. "
-                       "Deaktivering av modifikatoren fjerner ikke historisk lås.")
-            confirmed=st.checkbox("Jeg ønsker eksplisitt ny risikoepoke etter kontroll",
-                                  key=f'{key_prefix}:loss-reset-confirm:{trader_id}')
-            if st.button("Nullstill tapslås",disabled=not confirmed,
-                         key=f'{key_prefix}:loss-reset:{trader_id}'):
-                from datetime import datetime,timezone
-                from autotrader_v3_protective_live_v1 import reset_account_loss_lock_v3
-                from autotrader_v3_modifier_audit_v1 import record_modifier_operator_event_v3
-                try:
-                    broker=configured_live_pilot_client_v3()
-                    if broker is None: raise ValueError("Saxo tilkobling mangler")
-                    accounts=[x for x in broker.accounts()
-                              if str(x.get("AccountId") or "")==str(instance.account_id)]
-                    if len(accounts)!=1: raise ValueError("Saxo-konto kan ikke verifiseres")
-                    currency=str(accounts[0].get("Currency") or "").upper()
-                    context=f"{instance.account_id}|{int(instance.uic)}|{instance.asset_type}|{currency}"
-                    reset_account_loss_lock_v3(
-                        trader_id=trader_id,context=context,account_id=str(instance.account_id),
-                        uic=int(instance.uic),asset_type=str(instance.asset_type),
-                        broker=broker,now=datetime.now(timezone.utc))
-                    record_modifier_operator_event_v3(
-                        trader_id=trader_id,modifier_key='account-loss-lock',
-                        status='MANUAL_RESET',detail='Exact Saxo FLAT + fresh NAV verified')
-                    st.success("Tapslås tilbakestilt. LIVE-arming og andre grenser er uendret.")
-                except Exception as exc:
-                    st.error("Kunne ikke nullstille tapslås: "+str(exc)[:200])
     flash_key=f'{key_prefix}:flash:{trader_id}'
     if flash_key in st.session_state:
         st.success(st.session_state.pop(flash_key))
-    st.markdown('**Ordrekontroll**')
-    st.caption('Reset lukker ALDRI en Saxo-posisjon.')
+    st.divider()
+    st.markdown('**Handelsstyring · LIVE**')
     from autotrader_v3_order_guard_v1 import pending_order as pending_order_v3
     from autotrader_v3_operator_order_recovery_v1 import (
         OrderRecoveryDeniedV3, documented_saxo_rate_limit_v3,
@@ -485,26 +460,27 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
                 f'Uavklart ordrelås: {pending_state}. '
                 'Reset nekter alle mulige innsendte Saxo-ordrer.'
             )
-    if st.button(
-        'Kontroller Saxo / frigi ordrelås',
-        key=f'{key_prefix}:safe-reset:{trader_id}',width='stretch',
-        help='Frigir bare dokumentert usendt RESERVED eller avvist Saxo 429 '
-             'etter verifisering. Ingen ordre sendes eller posisjoner lukkes.',
-    ):
+
+    with st.expander('Inngangspause · LIVE',expanded=False):
+        from autotrader_v3_trade_filter_v1 import (
+            load_trade_filter_v1,set_trade_filter_v1,
+        )
         try:
-            outcome=reset_instance_safely_v3(instance_id=trader_id)
-        except OrderRecoveryDeniedV3 as exc:
-            st.error('Reset sperret: '+str(exc))
+            filter_state=load_trade_filter_v1(
+                instance_id=trader_id,strategy_key=config.strategy_key)
+            st.write('🔴 Innganger pauset (STOPP)' if filter_state.mode=='STOP' else '🟢 Innganger tillatt (KJØR)')
+            st.caption('Pauser nye OPEN/ADD; CLOSE/REDUCE fortsetter. Allerede sendte ordre kanselleres ikke.')
+            confirmed=st.checkbox(
+                'Jeg bekrefter at jeg vil endre dette LIVE-filteret',
+                key=f'{key_prefix}:filter-confirm:{trader_id}')
+            pause_mode='GO' if filter_state.mode=='STOP' else 'STOP'
+            if st.button('Gjenoppta innganger' if pause_mode=='GO' else 'Pause innganger',
+                key=f'{key_prefix}:filter-set:{trader_id}',disabled=not confirmed):
+                set_trade_filter_v1(instance_id=trader_id,
+                    strategy_key=config.strategy_key,mode=pause_mode)
+                st.rerun()
         except Exception as exc:
-            # Broker errors may include sensitive payloads: show only type.
-            st.error('Reset sperret ved Saxo-/databasekontroll: '+type(exc).__name__)
-        else:
-            st.session_state[f'{key_prefix}:recovery-result:{trader_id}']=outcome.detail
-            st.rerun()
-    recovery_key=f'{key_prefix}:recovery-result:{trader_id}'
-    if recovery_key in st.session_state:
-        st.success(st.session_state.pop(recovery_key))
-    st.markdown('**LIVE**')
+            st.warning('Filterstatus/utilgjengelig: '+type(exc).__name__)
     if authority.live_armed:
         st.success(f'LIVE PÅ · {account_title} · {active_label} · UIC {instance.uic}')
         st.caption('Slå LIVE av stopper nye AutoTrader-ordrer. Eksisterende Saxo-posisjon beholdes.')
@@ -536,21 +512,54 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
                 st.rerun()
 
     st.divider()
-    st.markdown('**Instans**')
-
-    if st.button(
-        'Fjern fra AutoTrader',
-        width='stretch',
-        disabled=bool(authority.live_armed or authority.sim_armed),
-        key=f'{key_prefix}:remove:{trader_id}',
-        help='LIVE og SIM må være AV. Uavklart ordre eller execution-ownership blokkerer også fjerning.',
-    ):
-        try:
-            remove_unarmed_v3_instance_v1(instance)
-        except Exception as exc:
-            st.error(f'Kunne ikke fjerne instansen: {exc}')
+    st.markdown('**Filteranalyse · PAPER**')
+    from v3_filter_effect_ui_v1 import render_v3_forward_effect,render_v3_historical_effect,render_v3_phase_paper
+    render_v3_forward_effect(instance,config)
+    if st.toggle('Filtre · PAPER',key=f'{key_prefix}:filter-panel:{trader_id}'):
+        view=st.radio('Visning',('Historisk effekt','Phase Resonance'),horizontal=True,
+                      key=f'{key_prefix}:filter-view:{trader_id}')
+        if view=='Historisk effekt':
+            render_v3_historical_effect(instance,config,key_prefix=key_prefix)
         else:
-            st.success('V3-instansen er fjernet fra aktiv fleet. Historikken er beholdt.')
-            st.rerun()
+            render_v3_phase_paper(instance,config,key_prefix=key_prefix)
+
+    st.divider()
+    with st.expander('Vedlikehold',expanded=False):
+        st.markdown('**Ordrekontroll**')
+        st.caption('Reset lukker ALDRI en Saxo-posisjon.')
+        if st.button(
+            'Kontroller Saxo / frigi ordrelås',
+            key=f'{key_prefix}:safe-reset:{trader_id}',width='stretch',
+            help='Frigir bare dokumentert usendt RESERVED eller avvist Saxo 429 '
+                 'etter verifisering. Ingen ordre sendes eller posisjoner lukkes.',
+        ):
+            try:
+                outcome=reset_instance_safely_v3(instance_id=trader_id)
+            except OrderRecoveryDeniedV3 as exc:
+                st.error('Reset sperret: '+str(exc))
+            except Exception as exc:
+                # Broker errors may include sensitive payloads: show only type.
+                st.error('Reset sperret ved Saxo-/databasekontroll: '+type(exc).__name__)
+            else:
+                st.session_state[f'{key_prefix}:recovery-result:{trader_id}']=outcome.detail
+                st.rerun()
+        recovery_key=f'{key_prefix}:recovery-result:{trader_id}'
+        if recovery_key in st.session_state:
+            st.success(st.session_state.pop(recovery_key))
+        if st.button(
+            'Fjern fra AutoTrader',
+            width='stretch',
+            disabled=bool(authority.live_armed or authority.sim_armed),
+            key=f'{key_prefix}:remove:{trader_id}',
+            help='LIVE og SIM må være AV. Uavklart ordre eller execution-ownership blokkerer også fjerning.',
+        ):
+            try:
+                remove_unarmed_v3_instance_v1(instance)
+            except Exception as exc:
+                st.error(f'Kunne ikke fjerne instansen: {exc}')
+            else:
+                st.success('V3-instansen er fjernet fra aktiv fleet. Historikken er beholdt.')
+                st.rerun()
+
 
 __all__=['render_v3_instance_controls_v1']
