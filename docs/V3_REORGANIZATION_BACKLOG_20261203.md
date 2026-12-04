@@ -1,5 +1,14 @@
 # V3 closeout / organization backlog — 2026-12-03
 
+## Consolidation checkpoint — 2026-12-04
+
+- Database/volume/retention excluded by operator; local export and fresh DB to be planned separately. No reset or deletion. Last measured usage 18.99/20 GB.
+- 47 navigation routes retained; V3 operations front, research and legacy separated. #913 tests route identity; no account or order changes.
+- Closed as archived/deferred (not merged): #900, #895, #882, #881, #863, #862, #850, #835, #804, #795. Each PR comment preserves branch and exact commit. No source branches deleted. Unique research is available for later port/reopen.
+- Retain open for dedicated review: #889 macro capture, #877 source-delay documentation; #887 policy binding changes; #885 emergency recovery, #833 Saxo order classification, #797 PriceTrend LIVE route, #721 loss-lock draft. Not approved for merge in housekeeping. No branch deletion.
+- Railway pending branch change neutralized (main → main) but a no-op staged patch remains; connector lacks a discard action. Do not deploy staged config merely for cleanup. User may discard it from dashboard.
+- Remaining deeper consolidation: review real module imports/callers and unique research functionality before combining labs; check scheduled jobs and cost sources read-only. Never delete active tables or turn off collectors solely because names resemble old versions.
+
 ## Decision
 AutoTrader V3 is the current product. V4 is a future architecture/research track, not a parallel production control plane. Preserve experimental results and immutable history. No LIVE authority, account settings, trading permissions, data deletion or service removal during housekeeping.
 
