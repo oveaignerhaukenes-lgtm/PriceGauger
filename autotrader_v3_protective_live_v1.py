@@ -24,6 +24,7 @@ MAX_STALE_SECONDS = 5
 IMPULSE_ABS_MIN_BPS = 9.0
 IMPULSE_MULTIPLIER = 3.0
 IMPULSE_QUIET_SECONDS = 25
+IMPULSE_RELEASE_MAX_GAP_S = 5
 DRAWDOWN_WARN_PCT = 5.
 DRAWDOWN_NO_ADD_PCT = 8.
 DRAWDOWN_FLAT_PCT = 10.
@@ -107,35 +108,68 @@ def _save(trader_id,key,context,status,at,quiet,reference,peak,db_path):
            quiet.isoformat() if quiet else None,reference,peak))
 
 
+def _observed_calm_window(samples, threshold):
+    """Verify 25 seconds of calm from received source-time BBO observations.
+
+    No wall-clock credit for missing data. Each observed rolling 10s return
+    must be calm; require coverage before the release boundary and a
+    contiguous suffix with no gaps above five seconds. Never interpolate.
+    """
+    last=samples[-1][0]
+    cutoff=last-timedelta(seconds=IMPULSE_QUIET_SECONDS)
+    first=next((i for i in range(len(samples)-1,-1,-1)
+                if samples[i][0]<=cutoff),None)
+    if first is None or (cutoff-samples[first][0]).total_seconds()>IMPULSE_RELEASE_MAX_GAP_S:
+        return False
+    anchor=next((i for i in range(first-1,-1,-1)
+                 if 9<=(samples[first][0]-samples[i][0]).total_seconds()<=12),None)
+    if anchor is None:
+        return False
+    if any((b[0]-a[0]).total_seconds()>IMPULSE_RELEASE_MAX_GAP_S
+           for a,b in zip(samples[anchor:],samples[anchor+1:])):
+        return False
+    for i in range(first,len(samples)):
+        at,mid,_=samples[i]
+        prior=next((x for x in reversed(samples[anchor:i])
+                    if 9<=(at-x[0]).total_seconds()<=12),None)
+        if prior is None or abs(10000*(mid/prior[1]-1))>=threshold*.5:
+            return False
+    return True
+
+
 def impulse_evidence_v3(*, rows:Sequence[Mapping], now:datetime,
                         actual_amount:float, was_paused:bool=False,
                         quiet_since:datetime|None=None) -> tuple[ProtectiveEvidenceV3,datetime|None]:
     """Fully observed BBO points, no interpolated or future/unreceived quotes."""
     clock=utc(now); samples=[];prev=None
+    # A failed poll is not evidence of either calm or renewed impulse.
+    # Preserve only the candidate start; fresh source-time proof is still mandatory.
+    candidate=quiet_since if was_paused else None
     try:
         for row in rows:
             stamp=utc(row["quote_at"]); seen=utc(row["received_at"])
             bid=float(row["bid"]);ask=float(row["ask"])
             if (not 0<bid<=ask or not isfinite(bid) or not isfinite(ask)
+                    or stamp>clock
                     or (prev is not None and stamp<=prev)
                     or (seen-stamp).total_seconds() > 5
                     or (seen-stamp).total_seconds() < -2
                     or seen>clock):
-                return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","BBO out of order/delayed or future"),None
+                return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","BBO out of order/delayed or future"),candidate
             samples.append((stamp,(bid+ask)/2,seen))
             prev=stamp
     except (KeyError,TypeError,ValueError,OverflowError):
-        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","invalid exact-UIC BBO"),None
+        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","invalid exact-UIC BBO"),candidate
     if len(samples)<25 or (clock-samples[-1][0]).total_seconds()>MAX_STALE_SECONDS:
-        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","insufficient/frozen BBO"),None
+        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","insufficient/frozen BBO"),candidate
     last_at,last_mid,_=samples[-1]
     base=next((x for x in reversed(samples) if 9<=
                (last_at-x[0]).total_seconds()<=12),None)
     if base is None:
-        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","missing 10s quote anchor"),None
+        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","missing 10s quote anchor"),candidate
     old=base[1]
     if old<=0:
-        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","nonpositive BBO"),None
+        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","nonpositive BBO"),candidate
     move=10000*(last_mid/old-1)
     historical=[]
     for end_i in range(10,len(samples),5):
@@ -145,7 +179,7 @@ def impulse_evidence_v3(*, rows:Sequence[Mapping], now:datetime,
         if previous is not None:
             historical.append(abs(10000*(entry[1]/previous[1]-1)))
     if len(historical)<4:
-        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","insufficient adaptive volatility baseline"),None
+        return ProtectiveEvidenceV3("impulse-exit","DATA_MISSING","insufficient adaptive volatility baseline"),candidate
     threshold=max(IMPULSE_ABS_MIN_BPS,IMPULSE_MULTIPLIER*median(historical))
     adverse=float(actual_amount)*move<0
     shocked=abs(actual_amount)>1e-9 and adverse and abs(move)>=threshold
@@ -154,14 +188,16 @@ def impulse_evidence_v3(*, rows:Sequence[Mapping], now:datetime,
              "adverse 10s BBO impulse, guarded FLAT until calmer",
              round(move,3),round(threshold,3),observed_at=clock),None
     if was_paused:
-        # Two conditions: no further strong impulse + monotonic quiet time.
-        # Require quote direction to stop opposing inventory, OR a material
-        # retrace of the adverse impulse (normal activity) for >=25sec.
+        # A polling interruption cannot restart the entire release timer.
+        # It also cannot authorize a trade: require a fresh valid 25s BBO
+        # history, including all observed 10s returns and bounded source gaps.
         calm=abs(move)<threshold*.5
-        quiet=quiet_since if quiet_since and calm else clock if calm else None
-        if quiet is None or (clock-quiet).total_seconds()<IMPULSE_QUIET_SECONDS:
+        quiet=(candidate or last_at) if calm else None
+        elapsed=quiet is not None and (last_at-quiet).total_seconds()>=IMPULSE_QUIET_SECONDS
+        proven=elapsed and _observed_calm_window(samples,threshold)
+        if not proven:
             return ProtectiveEvidenceV3("impulse-exit","IMPULSE_PAUSE",
-                "cooldown/reversal confirmation pending",
+                "awaiting 25s observed calm BBO; missing polls never release pause",
                 round(move,3),round(threshold,3),observed_at=clock),quiet
     return ProtectiveEvidenceV3("impulse-exit","CLEAR",
         "normal market impulse; base strategy controls reentry",
@@ -178,8 +214,9 @@ def evaluate_impulse_live_v3(*,trader_id:str,context:str,uic:int,
     with connect(db_path) as db:
         data=db.execute("""SELECT quote_at,received_at,bid,ask
           FROM lsim_hyper_quotes_1s WHERE provider_uic=?
-            AND quote_at>=? AND quote_at<=? ORDER BY quote_at LIMIT 120""",
-            (int(uic),from_at.isoformat(),clock.isoformat())).fetchall()
+            AND quote_at>=? AND quote_at<=? AND received_at<=?
+            ORDER BY quote_at LIMIT 120""",
+            (int(uic),from_at.isoformat(),clock.isoformat(),clock.isoformat())).fetchall()
     previous_paused=bool(previous and previous["status"]=="IMPULSE_PAUSE")
     # Missing quote data must never clear a previously triggered pause.
     previous_quiet=utc(previous["quiet_since"]) if previous and previous["quiet_since"] else None
