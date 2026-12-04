@@ -86,7 +86,7 @@ def test_no_duplicate_or_nonpositive_candle_timestamps():
 
 
 def test_nav_and_research_page_dont_mutate_live_strategies_or_saxo():
-    item=next(x for x in PAGE_GROUPS["Analyse"] if x["title"]=="Sykluslaboratorium")
+    item=next(x for x in PAGE_GROUPS["Forskning · PAPER"] if x["title"]=="Sykluslaboratorium")
     assert item["page"]=="pages/0_Cycle_Research.py"
     assert item["url_path"]=="Cycle_Research"
     page=Path("pages/0_Cycle_Research.py").read_text(encoding="utf-8")
