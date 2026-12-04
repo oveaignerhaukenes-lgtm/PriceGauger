@@ -269,3 +269,60 @@ def test_reconciled_fill_log_is_exact_account_scoped_and_read_only(tmp_path):
     )
     assert len(records)==1
     assert records[0]["action"]=="CLOSE"
+
+
+def _calm_quotes_at(clock,*,omit=(),late_last=False):
+    rows=[]
+    for i in range(81):
+        if i in omit:continue
+        t=clock-timedelta(seconds=80-i)
+        rows.append(dict(quote_at=t.isoformat(),received_at=(t+timedelta(
+            seconds=1 if late_last and i==80 else 0)).isoformat(),bid=19999.,ask=20001.))
+    return rows
+
+
+def test_release_recovers_after_interrupted_worker_observation_without_missing_data_credit():
+    first,quiet=impulse_evidence_v3(rows=_calm_quotes_at(NOW),now=NOW,
+        actual_amount=0,was_paused=True)
+    assert first.status=="IMPULSE_PAUSE" and quiet==NOW
+    later=NOW+timedelta(seconds=15)
+    absent,retained=impulse_evidence_v3(rows=[],now=later,actual_amount=0,
+        was_paused=True,quiet_since=quiet)
+    assert absent.status=="DATA_MISSING" and retained==quiet
+    # Actual source gap >5s during the last 25s: elapsed time cannot clear.
+    end=NOW+timedelta(seconds=30)
+    blocked,q=impulse_evidence_v3(rows=_calm_quotes_at(end,omit=range(65,72)),now=end,
+        actual_amount=0,was_paused=True,quiet_since=retained)
+    assert blocked.status=="IMPULSE_PAUSE"
+    # Complete recent BBO observations permit recovery even after missing polls.
+    clear,_=impulse_evidence_v3(rows=_calm_quotes_at(end),now=end,
+        actual_amount=0,was_paused=True,quiet_since=q)
+    assert clear.status=="CLEAR"
+
+
+def test_release_requires_calm_throughout_observed_window_not_only_latest_return():
+    rows=_calm_quotes_at(NOW)
+    for i in range(58,64):
+        rows[i]["bid"]+=30
+        rows[i]["ask"]+=30
+    ev,_=impulse_evidence_v3(rows=rows,now=NOW,actual_amount=0,was_paused=True,
+        quiet_since=NOW-timedelta(seconds=40))
+    assert ev.status=="IMPULSE_PAUSE"
+
+
+def test_live_asof_cutoff_does_not_poison_valid_bbo_with_concurrent_receipt(tmp_path):
+    from database import connect
+    db=str(tmp_path/"race.db")
+    with connect(db) as con:
+        con.execute("""CREATE TABLE lsim_hyper_quotes_1s(
+            provider_uic INTEGER NOT NULL,quote_at TEXT NOT NULL,
+            received_at TEXT NOT NULL,bid REAL NOT NULL,ask REAL NOT NULL)""")
+        for q in _calm_quotes_at(NOW,late_last=True):
+            con.execute("INSERT INTO lsim_hyper_quotes_1s VALUES(?,?,?,?,?)",
+                (4912,q["quote_at"],q["received_at"],q["bid"],q["ask"]))
+    ev=evaluate_impulse_live_v3(trader_id="C",context="A|4912|CfdOnIndex|NOK",
+        uic=4912,actual_amount=0,now=NOW,db_path=db)
+    assert ev.status=="CLEAR"
+    # The detector itself still rejects explicitly supplied future receipts.
+    assert impulse_evidence_v3(rows=_calm_quotes_at(NOW,late_last=True),now=NOW,
+        actual_amount=0)[0].status=="DATA_MISSING"
