@@ -291,7 +291,6 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     st.markdown('**Filtre og modifikatorer**')
     st.page_link('pages/0_Markedsfilter.py',
                  label='Regimefilter')
-    st.markdown('**Modifikatorer**')
     enabled=[]
     st.caption('Lagre endringer med «Bruk på denne instansen».')
     other_modifiers=sorted_modifiers_by_last_change_v3(
@@ -438,6 +437,30 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
         st.success(st.session_state.pop(flash_key))
     st.divider()
     st.markdown('**Handelsstyring · LIVE**')
+    from autotrader_v3_order_guard_v1 import pending_order as pending_order_v3
+    from autotrader_v3_operator_order_recovery_v1 import (
+        OrderRecoveryDeniedV3, documented_saxo_rate_limit_v3,
+    )
+    from autotrader_v3_instance_reset_v1 import reset_instance_safely_v3
+    recovery_pending=pending_order_v3(
+        account_id=str(instance.account_id),
+        uic=int(instance.uic),asset_type=str(instance.asset_type),
+    )
+    if recovery_pending:
+        pending_state=str(recovery_pending.get('state') or 'UNKNOWN')
+        if documented_saxo_rate_limit_v3(recovery_pending):
+            st.warning(
+                'Saxo avviste ordre: HTTP 429 RateLimitExceeded. '
+                'Denne eldre avvisningen er lagret som UNKNOWN uten Saxo-ID. '
+                'Kontrollert reset kan frigjøre låsen dersom Saxo bekrefter '
+                'uendret posisjon og ingen aktive ordre.'
+            )
+        else:
+            st.warning(
+                f'Uavklart ordrelås: {pending_state}. '
+                'Reset nekter alle mulige innsendte Saxo-ordrer.'
+            )
+
     with st.expander('Inngangspause · LIVE',expanded=False):
         from autotrader_v3_trade_filter_v1 import (
             load_trade_filter_v1,set_trade_filter_v1,
@@ -450,15 +473,14 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
             confirmed=st.checkbox(
                 'Jeg bekrefter at jeg vil endre dette LIVE-filteret',
                 key=f'{key_prefix}:filter-confirm:{trader_id}')
-            desired='GO' if filter_state.mode=='STOP' else 'STOP'
-            if st.button('Gjenoppta innganger' if desired=='GO' else 'Pause innganger',
+            pause_mode='GO' if filter_state.mode=='STOP' else 'STOP'
+            if st.button('Gjenoppta innganger' if pause_mode=='GO' else 'Pause innganger',
                 key=f'{key_prefix}:filter-set:{trader_id}',disabled=not confirmed):
                 set_trade_filter_v1(instance_id=trader_id,
-                    strategy_key=config.strategy_key,mode=desired)
+                    strategy_key=config.strategy_key,mode=pause_mode)
                 st.rerun()
         except Exception as exc:
             st.warning('Filterstatus/utilgjengelig: '+type(exc).__name__)
-    st.markdown('**LIVE**')
     if authority.live_armed:
         st.success(f'LIVE PÅ · {account_title} · {active_label} · UIC {instance.uic}')
         st.caption('Slå LIVE av stopper nye AutoTrader-ordrer. Eksisterende Saxo-posisjon beholdes.')
@@ -505,29 +527,6 @@ def render_v3_instance_controls_v1(instance,*,key_prefix:str='v3-instance'):
     with st.expander('Vedlikehold',expanded=False):
         st.markdown('**Ordrekontroll**')
         st.caption('Reset lukker ALDRI en Saxo-posisjon.')
-        from autotrader_v3_order_guard_v1 import pending_order as pending_order_v3
-        from autotrader_v3_operator_order_recovery_v1 import (
-            OrderRecoveryDeniedV3, documented_saxo_rate_limit_v3,
-        )
-        from autotrader_v3_instance_reset_v1 import reset_instance_safely_v3
-        recovery_pending=pending_order_v3(
-            account_id=str(instance.account_id),
-            uic=int(instance.uic),asset_type=str(instance.asset_type),
-        )
-        if recovery_pending:
-            pending_state=str(recovery_pending.get('state') or 'UNKNOWN')
-            if documented_saxo_rate_limit_v3(recovery_pending):
-                st.warning(
-                    'Saxo avviste ordre: HTTP 429 RateLimitExceeded. '
-                    'Denne eldre avvisningen er lagret som UNKNOWN uten Saxo-ID. '
-                    'Kontrollert reset kan frigjøre låsen dersom Saxo bekrefter '
-                    'uendret posisjon og ingen aktive ordre.'
-                )
-            else:
-                st.warning(
-                    f'Uavklart ordrelås: {pending_state}. '
-                    'Reset nekter alle mulige innsendte Saxo-ordrer.'
-                )
         if st.button(
             'Kontroller Saxo / frigi ordrelås',
             key=f'{key_prefix}:safe-reset:{trader_id}',width='stretch',
