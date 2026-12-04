@@ -291,7 +291,7 @@ def test_release_recovers_after_interrupted_worker_observation_without_missing_d
     assert absent.status=="DATA_MISSING" and retained==quiet
     # Actual source gap >5s during the last 25s: elapsed time cannot clear.
     end=NOW+timedelta(seconds=30)
-    blocked,q=impulse_evidence_v3(rows=_calm_quotes_at(end,omit=range(65,72)),now=end,
+    blocked,q=impulse_evidence_v3(rows=_calm_quotes_at(end,omit=range(57,64)),now=end,
         actual_amount=0,was_paused=True,quiet_since=retained)
     assert blocked.status=="IMPULSE_PAUSE"
     # Complete recent BBO observations permit recovery even after missing polls.
