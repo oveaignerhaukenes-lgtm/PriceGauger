@@ -64,8 +64,8 @@ def render_v3_fleet_management_v1():
         rows.append((item,config,policy,auth,status,detail,updated,pnl,_event_count(item.instance_id)))
     gate_lights=load_v3_stop_go_lights_v1(tuple(
         (r[0].instance_id,r[1].strategy_key,r[3].live_armed) for r in rows))
-    st.subheader('V3 Fleet'); st.caption('Samlet oversikt over aktive autotradere. TradingDesk er den raske arbeidsflaten for én instans; begge bruker samme canonical config. Handler 24t inkluderer også handler før eventuelle strategibytter.')
-    st.caption('Strategilys: 🟢 KJØR = filteret tillater nye handler; 🔴 STOPP = filteret blokkerer ny eksponering; ⚪ AV/UKJENT = inaktiv eller uavklart. Risikoreduserende lukkinger kan fortsatt utføres. Andre Saxo- og risikovern gjelder alltid.')
+    st.caption('Handler 24t inkluderer eventuelle tidligere strategier.')
+    st.caption('KJØR/STOPP viser inngangspausen; øvrige risikovern gjelder.')
     m=st.columns(4); m[0].metric('Instanser',len(rows)); m[1].metric('LIVE',sum(r[3].live_armed for r in rows)); m[2].metric('SIM',sum(r[3].sim_armed for r in rows)); m[3].metric('Handler 24t',sum(r[8] for r in rows))
     comparable=[
         {'label':f'{account_names.get(r[0].account_id) or r[0].account_id} · {r[0].market_name}',
@@ -81,11 +81,7 @@ def render_v3_fleet_management_v1():
                     unsafe_allow_html=True)
     else:
         st.info('Ingen åpen P/L med verifisert valuta å sammenligne.')
-    st.caption('Enhet: kontoens Saxo-valuta (for eksempel NOK), kun når Saxo '
-               'eksplisitt oppgir P/L i basevaluta og kontovalutaen er bekreftet. '
-               'Dette er nåværende **urealisert** P/L, ikke prosent, '
-               'realisert gevinst eller strategiavkastning. '
-               'Valutaer grupperes separat og summeres ikke på tvers.')
+    st.caption('Urealisert P/L i verifisert kontovaluta; valutaer summeres ikke på tvers.')
     if unverified:
         st.caption(f'{unverified} instans(er) har P/L med uavklart enhet '
                    'og er utelatt fra beløpsdiagrammet; kontokortet viser råverdien.')
@@ -106,8 +102,9 @@ def render_v3_fleet_management_v1():
             light=gate_lights[item.instance_id]
             st.markdown(f'**Strategi:** {light.symbol} {active_label} · **{light.label}**')
             st.caption(light.detail)
-            st.caption(f'V3 {item.instance_id[:8]} · konto {item.account_id} · UIC {item.uic} · {item.asset_type} · instrument {item.instrument_id}')
-            cap=f'{policy.max_notional_nok:,.0f} NOK' if policy else 'ikke satt'; st.caption(f'{status} · {detail} · aktiv {active_label} · options {", ".join(config.modifiers) or "ingen"} · ramme {cap}')
+            with st.expander('Tekniske detaljer',expanded=False):
+                st.caption(f'V3 {item.instance_id[:8]} · konto {item.account_id} · UIC {item.uic} · {item.asset_type} · instrument {item.instrument_id}')
+            cap=f'{policy.max_notional_nok:,.0f} NOK' if policy else 'ikke satt'; st.caption(f'{status} · {detail} · modifikatorer {", ".join(config.modifiers) or "ingen"} · ramme {cap}')
             try:
                 d=load_execution_diagnostic_v1(account_id=item.account_id,uic=int(item.uic),asset_type=item.asset_type,owner_key=item.instance_id,engine_id='V3')
                 if d.request_state: st.caption(f'Execution: {d.request_state} · {d.request_detail or ""}')
