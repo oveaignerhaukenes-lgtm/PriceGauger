@@ -2,6 +2,13 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-04 · Non-destructive V3 consolidation
+
+- User intends to download a local database copy and start fresh; database/volume/retention changes excluded from this round. Last measured volume 18.99/20 GB, urgent backup and capacity review. Do not reset active account/order truth, change LIVE config or remove evidence. All five PG services confirmed SUCCESS on 1bb80282 before cleanup.
+- Navigation: preserve every existing route (47), keep V3/TradingDesk/Markedsfilter/Signal Studio/Live-Sim Lab in operational landing, separate analysis and research, move V4 under Forskning · PAPER and label legacy POC/old Strategy Lab. No runtime order changes or deleted modules. Route inventory regression tests. Handoff distinguishes PriceGauger v2 architecture from AutoTrader V3 product and V4 research.
+- Stale Railway staged source branch switch was neutralized to main → main; remaining staged no-op source metadata has not been accepted, no discard connector available. Production follows main. Do not accept a patch without reviewing it and explicit deploy confirmation.
+- Older PRs reviewed by changed-file list; archive postponed research by closing PRs with exact source branch/commit preserved, not deleting branches. Separate LIVE risk/order/policy proposals require dedicated review. No destructive cleanup. See reorganization backlog for ownership and next steps.
+
 ## 2026-12-03 · V3 filter track closeout / organization backlog
 
 - PR #911 merged after 3455 tests passed; all five PG Railway services SUCCESS on journal SHA 92bef578f352cceee67ad82af078a314aeb634c1. Continuous Phase Resonance is available in V3/TradingDesk as PAPER-only opt-in (off by default); no real activated sampling or P/L yet verified. #910 UI deployed. No LIVE logic/authority, service count or trading settings changed.
