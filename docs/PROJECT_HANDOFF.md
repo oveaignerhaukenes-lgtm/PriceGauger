@@ -1,5 +1,15 @@
 # PriceGauger handoff
 
+## Current handoff — 4 December 2026
+
+**Read [PROJECT_STATE.md](../PROJECT_STATE.md) first.** AutoTrader V3 is the current trading platform; the overall PriceGauger v2 architecture below is a different version axis. V4/V5 trading work is research, not a second operational control plane. See [V3 reorganization inventory](V3_REORGANIZATION_BACKLOG_20261203.md).
+
+- #910–#912 merged; 3460 tests passed on #912. Five PG services previously verified SUCCESS on journal SHA 1bb80282f1812dfafe7f371f1e47262bd6b3cf82. V3 shared controls own historical and continuous filter effect, with PAPER-only Phase Resonance and archived BBO Impulse Exit scenarios. Three forward pairs report normal loop status; completed virtual fills and empirical P/L remain unverified.
+- Operator will download/archive the database locally and plan a fresh database. Do not reset, delete, migrate, resize, or alter retention as part of this cleanup. Preserve exact BBO and account/order evidence; future reset needs explicit safe broker reconciliation and verified backup/restore. Last volume observation 18.99/20.00 GB, urgent capacity risk.
+- Navigation reorganized without deleting pages or changing routes: operational landing group, Analyse, Forskning · PAPER, Tilkoblinger, Utviklerverktøy, Legacy. V4 research retains unique sweep/batch functionality; V3 remains the control owner. Do not merge older research or LIVE-safety PRs indiscriminately.
+- Old staged Railway branch switch corrected to main → main; connector exposes no discard operation. Do not apply unrelated staged changes. Verify live source and pending patch before deploy.
+
+
 ## PriceGauger v2 — active architecture
 
 PriceGauger v1 is frozen at commit `443e144275407670230397f36aa6a9ea1bc56ba2` and preserved on branch `archive/v1-final`.
