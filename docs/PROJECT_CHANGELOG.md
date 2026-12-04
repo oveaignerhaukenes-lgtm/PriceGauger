@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `3a35479a831b19340ded65a55fb79a20d05fdbac`
+Latest tracked main commit: `32ca153aecabe95ed6adf204c6a38f8db0a6faa3`
 
 ## Recent main commits
 
+- 2026-12-04 [`32ca153aec`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/32ca153aecabe95ed6adf204c6a38f8db0a6faa3) — V3: kompakt kontrollpanel uten gamle forsøkssnarveier (#914)
 - 2026-12-04 [`3a35479a83`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/3a35479a831b19340ded65a55fb79a20d05fdbac) — Organisering: V3 drift, analyse, forskning og legacy (#913)
 - 2026-12-03 [`9f5d6d5038`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/9f5d6d50380db6bc8303756485b8acd52505eb7a) — V3 PAPER: archived BBO Impulse Exit A/B and cleanup inventory (#912)
 - 2026-12-03 [`dcf8db14d4`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dcf8db14d4a02bb0c978b824adf1b36830c6ed25) — V3 PAPER: persistent Phase Resonance gate on independent reference (#911)
@@ -46,6 +47,5 @@ Latest tracked main commit: `3a35479a831b19340ded65a55fb79a20d05fdbac`
 - 2026-11-19 [`956fda21f3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/956fda21f313a220822fe1e71ca35a5a0dc57b7f) — Add read-only, cost-aware regime profit-protection PAPER tests
 - 2026-11-19 [`c862149b1d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/c862149b1d4ecbaa392cb55f59e4f42937e97d8f) — Merge pull request #870 from oveaignerhaukenes-lgtm/fix/v3-idle-saxo-poll-60s-20261119
 - 2026-11-19 [`38c70827ad`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/38c70827ad5328db5126b0502a93d837933c0270) — Reduce V3 idle Saxo GET polls to 60s; verify exact truth before LIVE POST
-- 2026-11-19 [`fade627056`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/fade6270566cbc444e0e452d7b8e5011c72d72ed) — feat(saxo): attribute measured REST quota usage to caller modules (#869)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
