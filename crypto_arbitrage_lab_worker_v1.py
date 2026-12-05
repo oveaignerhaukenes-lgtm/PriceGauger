@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import DecimalException
+from http.client import HTTPException
 import json
 import time
 from urllib.error import HTTPError
@@ -50,19 +51,23 @@ def fetch_book(venue):
             raw = response.read(MAX_RESPONSE_BYTES + 1)
             age = int(response.headers.get("Age", "0"))
         received = time.monotonic()
-        if age != 0 or len(raw) > MAX_RESPONSE_BYTES or received - requested > MAX_REQUEST_TIME:
-            return None, "stale_or_oversize"
+        if received - requested > MAX_REQUEST_TIME:
+            return None, "slow_request"
+        if len(raw) > MAX_RESPONSE_BYTES:
+            return None, "oversize"
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             return None, "invalid_payload"
         source_time = source_timestamp(venue, payload)
+        if age < 0 or age > MAX_BOOK_AGE or (age and source_time is None):
+            return None, "stale_cache"
         if source_time is not None and not -1 <= time.time() - source_time <= MAX_BOOK_AGE:
             return None, "stale_source"
         return parse_book(venue, payload, requested, received), "ok"
     except HTTPError as error:
         error.close()
         return None, f"http_{error.code}"
-    except (OSError, ValueError, KeyError, TypeError, DecimalException) as error:
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, DecimalException) as error:
         return None, type(error).__name__
 
 
@@ -87,6 +92,7 @@ def run(fees, interval, once):
             if now >= report_at:
                 best = best_since_report
                 print(json.dumps({
+                    "message": "Crypto Arbitrage Lab PAPER summary",
                     "mode": "PAPER",
                     "pair": "BTC/USD",
                     "at": datetime.now(timezone.utc).isoformat(),
