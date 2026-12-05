@@ -2,6 +2,10 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-05 · Crypto Arbitrage Lab (PAPER)
+
+- Isolated BTC/USD spot worker for Coinbase Exchange, Kraken and Bitstamp. Compares public depth after scenario taker fees and latency, rechecks on later books and uses finite virtual balances. RAM-only state with bounded summaries, zero Postgres usage. See [`docs/CRYPTO_ARBITRAGE_LAB.md`](docs/CRYPTO_ARBITRAGE_LAB.md) for assumptions, operation and separate Skilling CFD evaluation.
+
 ## 2026-12-04 · Non-destructive V3 consolidation
 
 - User intends to download a local database copy and start fresh; database/volume/retention changes excluded from this round. Last measured volume 18.99/20 GB, urgent backup and capacity review. Do not reset active account/order truth, change LIVE config or remove evidence. All five PG services confirmed SUCCESS on 1bb80282 before cleanup.

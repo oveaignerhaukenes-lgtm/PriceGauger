@@ -1,0 +1,24 @@
+# Crypto Arbitrage Lab · PAPER
+
+```bash
+python crypto_arbitrage_lab_worker_v1.py --once
+python crypto_arbitrage_lab_worker_v1.py
+python -m pytest -q tests/test_crypto_arbitrage_lab_v1.py
+```
+
+`--once` exits successfully when it can price at least one direction from two usable books. Continuous mode emits JSON immediately and every five minutes. Use the dedicated Railway worker logs to track feed failures, usable comparisons, the best net route per window, opportunities and simulated pairs. The worker requires Python 3.12 and outbound HTTPS only. Run one replica with `railway.crypto_arbitrage_lab.toml` on a dedicated service, with no domain, volume, broker credentials or database reference. Use `--help` for sampling and fee overrides.
+
+## Measurement and limits
+
+- Parallel public BTC/USD spot snapshots from [Coinbase Exchange](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-book), [Kraken](https://docs.kraken.com/api-reference/market-data/get-order-book) and [Bitstamp](https://www.bitstamp.net/api/), every five seconds by default. USD is the quote currency on all three. No stablecoin parity or FX assumptions. Telegram can supply hypotheses, but measured opportunities come from the public books.
+- Sweep up to 20 aggregated ask/bid levels for the same 0.005 BTC on both legs. The route needs full depth, requests of at most two seconds, receive times within one second and observations at most three seconds old from request start. Reject cached responses reporting `Age > 0` and stale exchange snapshot timestamps when supplied. Kraken's per-level timestamps describe when levels changed. Its REST snapshot freshness relies on request timing and cache headers. REST can miss short-lived opportunities and cannot prove that venue quotes were simultaneously executable.
+- Default scenario taker fees are 60 bps at Coinbase, 80 at Kraken and 60 at Bitstamp. The model adds a fixed two adverse bps on each leg. Taker fees can be overridden at startup. Coinbase and Kraken references show example lowest-volume tiers. Confirm actual eligibility and fees before interpreting results for a specific account. [Coinbase schedule](https://help.coinbase.com/en/exchange/trading-and-funding/exchange-fees) · [Kraken schedule](https://www.kraken.com/features/fee-schedule)
+- Open one episode per direction at a net edge of at least 5 bps. A later sample must have started at least one second after detection and arrived within fifteen seconds. A valid below-threshold quote closes the episode. Feed outages alone preserve deduplication. The worker records at most one paired result per episode, and consumes each venue at most once per sampling round in fixed route order.
+- Each venue starts with virtual USD 2,500 and BTC 0.025. Paired fills move virtual inventory across venues with no automatic rebalancing. Simulated cash change excludes transfer/rebalancing costs and marks across venues. Pair acceptance assumes both legs fill together at the modeled prices and uses the later quotes to veto execution. Real venues provide independent fills, so late quotes, partial fills and unmatched positions can produce outcomes this model does not measure.
+- Raw books are discarded each round. There are no database writes, files or migrations. Counters, inventory, deduplication and 32 recent outcomes live in process memory and start fresh on restart. Railway receives only compact summaries, with up to three recent outcomes per report.
+
+## Future execution and Skilling
+
+For a separate spot execution study, pre-fund USD at the buy venue and BTC at the sell venue. Test marketable IOC limits with per-leg bounds derived from current depth and net cost. Reconcile fills independently, hedge or reduce unmatched exposure under a fixed loss limit, and treat ambiguous submissions as pending reconciliation before any retry. Track inventory rebalancing costs and settle the two venue ledgers independently. Validate availability, increments, minimum order sizes and fee currencies first. This worker exposes no order interface.
+
+[Skilling cTrader](https://skilling.com/eu/en/trading-platforms/skilling-ctrader/) advertises algo trading via its C# Automate editor and crypto CFDs. For a central service, [Spotware's Open API](https://help.ctrader.com/open-api/) is the candidate. It supports separate demo and live endpoints, [application registration](https://help.ctrader.com/open-api/api-application/) and [OAuth account authorization](https://help.ctrader.com/open-api/account-authentication/). Account and symbol eligibility at Skilling remain unverified. In a separate demo study, verify authorized account discovery, CFD symbol specs and quote depth, spread, financing, margin, fills and trading hours. A CFD/spot hedge adds basis and financing exposure and belongs in a separate model and ledger. No Skilling or cTrader account connection was made for this lab.
