@@ -387,6 +387,7 @@ def _render_v2_analysis(*, include_companion: bool = True) -> None:
 
     view = context.forecast
     if include_companion:
+        st.caption(f"Analyseinnstillinger for {market}.")
         horizons = tuple(sorted(int(value) for value in view.available_horizons))
         if horizons:
             horizon_key = f"tradingdesk-v2-horizon:{market}"
