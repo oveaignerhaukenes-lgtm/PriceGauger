@@ -7,7 +7,7 @@ import pytest
 from database import connect
 from live_sim_hyper_quotes_v1 import HyperQuoteRecorder
 from macro_release_lag_observer_v1 import (
-    HORIZONS, market_group, paper_followthrough, release_in_capture_window,
+    HORIZONS, POST_SECONDS, market_group, paper_followthrough, release_in_capture_window,
     releases, study_release,
 )
 
@@ -43,7 +43,18 @@ def test_nfp_schedule_and_non_event_gating():
     assert release_in_capture_window(EVENT - timedelta(seconds=180))
     assert release_in_capture_window(EVENT + timedelta(seconds=900))
     assert not release_in_capture_window(EVENT - timedelta(seconds=181))
-    assert not release_in_capture_window(EVENT + timedelta(seconds=901))
+    assert release_in_capture_window(EVENT + timedelta(seconds=3602))
+    assert not release_in_capture_window(EVENT + timedelta(seconds=POST_SECONDS + 1))
+
+
+def test_december_schedule_covers_the_hour_after_the_fed_press_conference():
+    schedule = dict(releases())
+    assert schedule["FOMC"].isoformat() == "2026-12-09T19:00:00+00:00"
+    conference = schedule["FOMC pressekonferanse"]
+    assert conference.isoformat() == "2026-12-09T19:30:00+00:00"
+    assert schedule["CPI"].isoformat() == "2026-12-10T13:30:00+00:00"
+    assert release_in_capture_window(conference + timedelta(hours=1))
+    assert not release_in_capture_window(conference + timedelta(hours=1, seconds=4))
 
 
 def test_name_recognition_and_exact_uic():
@@ -51,6 +62,7 @@ def test_name_recognition_and_exact_uic():
     assert market_group("XAUUSD Gold") == "Gull"
     assert market_group("XAGUSD Silver") == "Sølv"
     assert market_group("US 500") == "US500"
+    assert market_group("DXY Index") == "DXY"
     assert market_group("Crude Oil Brent") is None
 
 
@@ -67,11 +79,31 @@ def test_macro_capture_only_in_release_window_and_tradable(tmp_path):
     assert capture.observe(q("Gold", 11, during), tradable=True, now=during)
     assert not capture.observe(q("Gold", 11, during), tradable=True, now=during)
     assert capture.observe(q("Silver", 12, during), tradable=True, now=during)
+    end = EVENT + timedelta(hours=1, seconds=2)
+    assert capture.observe(q("DXY", 14, end), tradable=True, now=end)
+    later = end + timedelta(seconds=2)
+    assert not capture.observe(q("DXY", 14, later), tradable=True, now=later)
     assert not capture.observe(q("Silver", 13, during), tradable=False, now=during)
     assert not capture.observe(q("Brent", 100, during), tradable=True, now=during)
     with connect(str(tmp_path / "quotes.sqlite")) as db:
         rows = db.execute("SELECT DISTINCT market_name FROM lsim_hyper_quotes_1s").fetchall()
-    assert {x["market_name"] for x in rows} == {"Gold", "Silver"}
+    assert {x["market_name"] for x in rows} == {"Gold", "Silver", "DXY"}
+
+
+def test_hour_checkpoint_uses_a_fresh_quote_after_the_target_or_reports_missing():
+    data = [
+        row("DXY", 14, -1, 100),
+        row("DXY", 14, 1, 100.1),
+        row("DXY", 14, 900, 100.2),
+        row("DXY", 14, 1799, 101),
+        row("DXY", 14, 3602, 100.3),
+    ]
+    item = study_release(data, event=EVENT)["markets"][0]
+    assert item["market"] == "DXY"
+    assert set(item["returns_bps"]) == set(HORIZONS)
+    assert item["returns_bps"][900] == 20
+    assert item["returns_bps"][1800] is None
+    assert item["returns_bps"][3600] == 30
 
 
 def test_gold_precedes_tech_and_no_cross_uic_mix():

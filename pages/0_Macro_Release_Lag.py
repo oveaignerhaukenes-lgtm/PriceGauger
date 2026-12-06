@@ -16,8 +16,7 @@ from streamlit_autorefresh import st_autorefresh
 from database import connect
 from instrument_registry_v2 import list_subscribed_sources_v2
 from macro_release_lag_observer_v1 import (
-    HORIZONS, POST_SECONDS, PRE_SECONDS, market_group,
-    paper_followthrough, release_in_capture_window, releases, study_release, utc,
+    POST_SECONDS, PRE_SECONDS, market_group, paper_followthrough, releases, study_release, utc,
 )
 
 st.set_page_config(page_title="Makroslipp · Lead/Lag | PriceGauger", layout="wide")
@@ -30,13 +29,15 @@ st.warning(
     "gjøre et tilsynelatende etterslep utnyttbart eller helt verdiløst."
 )
 st.caption(
-    "BLS: NFP 6. november, CPI 10. november, PPI 13. november 2026; "
-    "alle kl. 14.30 norsk vintertid (13.30 UTC). "
-    "Det registreres 3 minutter før og 15 minutter etter slippet."
+    "Kilder for slippdatoene er BLS og Federal Reserve. Desemberopptakene dekker "
+    "3 minutter før og minst 60 minutter etter slippet. Eldre opptak kan være kortere."
 )
 choices = releases()
+now = datetime.now(timezone.utc)
+upcoming = next((i for i, (_, at) in enumerate(choices)
+                 if now <= at + timedelta(seconds=POST_SECONDS)), len(choices) - 1)
 selected = st.selectbox(
-    "Rapport", choices, index=0,
+    "Rapport", choices, index=upcoming,
     format_func=lambda p: f"{p[0]} · {p[1].astimezone(ZoneInfo("Europe/Oslo")).strftime('%d.%m.%Y %H:%M %Z')} "
                            f"({p[1].strftime('%H:%M')} UTC)"
 )
@@ -44,13 +45,10 @@ kind, event_at = selected
 threshold = st.slider("Minste registrerte reaksjon (basispunkter)", 2, 30, 5, 1)
 latency = st.select_slider("PAPER: antatt beslutnings-/ordrelatens", (1, 3, 5, 10), value=3)
 hold = st.select_slider("PAPER: holdetid (sekunder)", (10, 30, 60, 120, 300), value=60)
-now = datetime.now(timezone.utc)
-active = release_in_capture_window(now) and (
-    event_at - timedelta(seconds=PRE_SECONDS) <= now <= event_at + timedelta(seconds=POST_SECONDS)
-)
+active = event_at - timedelta(seconds=PRE_SECONDS) <= now <= event_at + timedelta(seconds=POST_SECONDS)
 if active:
-    st.info("Aktivt opptaksvindu. Viser nye data automatisk hvert 3. sekund.")
-    st_autorefresh(interval=3000, key=f"macro_lag_{kind}")
+    st.info("Aktivt opptaksvindu. Viser nye data automatisk hvert 15. sekund.")
+    st_autorefresh(interval=15000, key=f"macro_lag_{event_at.isoformat()}")
 elif now < event_at - timedelta(seconds=PRE_SECONDS):
     st.info("Rapporten ligger frem i tid; lagret prisreaksjon er ennå ikke tilgjengelig.")
 else:
@@ -141,16 +139,20 @@ for item in report["markets"]:
         "Marked": item["market"], "UIC": item["uic"], "Quotes": item["quotes"],
         "Kvalitet": item["quality"],
         "Gap rundt slipp (s)": item["release_gap_seconds"],
-        "Første 5bp+ reaksjon (s)": first["seconds"] if first else None,
+        "Første terskelbrudd (s)": first["seconds"] if first else None,
         "Retning": first["direction"] if first else None,
         "5s (bp)": item["returns_bps"].get(5),
         "30s (bp)": item["returns_bps"].get(30),
         "60s (bp)": item["returns_bps"].get(60),
-        "300s (bp)": item["returns_bps"].get(300),
+        "5 min (bp)": item["returns_bps"].get(300),
+        "15 min (bp)": item["returns_bps"].get(900),
+        "30 min (bp)": item["returns_bps"].get(1800),
+        "45 min (bp)": item["returns_bps"].get(2700),
+        "60 min (bp)": item["returns_bps"].get(3600),
     })
 st.subheader("Første reaksjon og videre bevegelse")
 st.dataframe(pd.DataFrame(table), hide_index=True, use_container_width=True)
-for group in ("Gull", "Sølv", "Tech100"):
+for group in ("Gull", "DXY", "Tech100"):
     if not any(item["market"] == group for item in table):
         st.warning(f"{group}: ingen gyldige historiske BBO-observasjoner i rapportvinduet.")
 

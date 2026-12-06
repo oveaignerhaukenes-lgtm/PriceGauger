@@ -2,6 +2,10 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-06 · Makroslipp, én times PAPER-observasjon
+
+- `macro_release_lag_observer_v1.py` måler ekte mottatte bid/ask-kurser gjennom +60 minutter ved et avgrenset sett manuelt verifiserte slipp, inkludert Fed-beslutningen og pressekonferansen 9. desember samt CPI 10. desember. DXY kan observeres fra eksisterende fersk Saxo-strøm; ingen ekstra Saxo-kall. Manglende målepunkter står tomme. Gjenbruker eksisterende kvotetabell; ingen DB-reset. Verifiser faktisk dekning etter første slipp. Rentekilde, automatisert kalenderkobling, sannsynligheter og treveis PAPER-handel gjenstår.
+
 ## 2026-12-06 · V3-first usability and performance
 
 - After the #918 rollout, four read-only instance panel openings in the browser took 1.64–4.04 s. With five instances, the server reported fleet configuration/limits/authority at 0.75 s median and order diagnostics at 0.34 s median for three administration renders. Isolate each card's administration in a Streamlit fragment so a panel click skips fleet reads. A full overview refresh remains available, and existing control writes still use their existing full rerun paths.
