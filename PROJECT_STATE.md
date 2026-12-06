@@ -2,6 +2,17 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-06 · V3-first usability and performance
+
+- Sidebar prioritizes AutoTrader V3, Markedsfilter and Markedsmodeller. V3 Fleet loads shared administration only for opened instances. The closed cards still check the exact account/UIC/asset-type order guard. See [`docs/V3_UI_PERFORMANCE_REVIEW.md`](docs/V3_UI_PERFORMANCE_REVIEW.md) for retained legacy dependencies, measurable hypotheses and the separate TradingDesk track.
+- `autotrader_v3_fleet_status_v1.py` batches worker heartbeats and 24-hour execution counts across visible instances, with independent read failures and unknown counts shown as unavailable. This replaces two queries per instance with two queries per fleet render. Saxo P/L, order diagnostics, config and authority retain their existing paths. Verify authenticated click latency separately.
+- The fleet summary uses registered account IDs. Fetch open P/L in its own fragment on explicit request. The session snapshot shows retrieval time and elapsed Saxo time, drops on fleet scope changes, and retains the existing exact account/UIC/asset-type checks and currency verification.
+- `ui_latency_v1.py` adds bounded session-local diagnostics and export for V3 overview, administration, Saxo P/L and TradingDesk workspace/chart workloads. Browser paint and network timing require a separate trace. See [`docs/V3_UI_PERFORMANCE_REVIEW.md`](docs/V3_UI_PERFORMANCE_REVIEW.md) for the measurement protocol.
+
+## 2026-12-06 · TradingDesk handelskart
+
+- `tradingdesk_v3_trade_charts_v1.py` owns on-demand V3 instance charts under the TradingDesk live chart, scoped to the selected canonical instrument. Instance controls retain AI Manager settings. The main chart uses manual Saxo markers, comparison series from the selected instruments, and browser-local trend lines. Handelskart refreshes independently on demand. Trade history is instance-scoped and can include previous strategies on that instance.
+
 ## 2026-12-04 · Non-destructive V3 consolidation
 
 - User intends to download a local database copy and start fresh; database/volume/retention changes excluded from this round. Last measured volume 18.99/20 GB, urgent backup and capacity review. Do not reset active account/order truth, change LIVE config or remove evidence. All five PG services confirmed SUCCESS on 1bb80282 before cleanup.

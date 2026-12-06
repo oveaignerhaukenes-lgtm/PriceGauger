@@ -7,6 +7,7 @@ from typing import Any, Mapping
 import streamlit as st
 
 from .v3_execution_triangles_v1 import V3_EXECUTION_TRIANGLE_JS
+from .trend_lines_v1 import TREND_LINES_JS
 
 
 _LIGHTWEIGHT_CHARTS_URL = (
@@ -19,6 +20,7 @@ _SIMPLE_LIVE_JS = rf"""
 const LIB_URL = {_LIGHTWEIGHT_CHARTS_URL!r};
 
 {V3_EXECUTION_TRIANGLE_JS}
+{TREND_LINES_JS}
 
 export default function(component) {{
     const {{ data, parentElement }} = component;
@@ -192,7 +194,8 @@ export default function(component) {{
             }},
             grid: {{ vertLines: {{ color: theme.grid }}, horzLines: {{ color: theme.grid }} }},
             rightPriceScale: {{ visible: true, borderColor: theme.border, scaleMargins: {{ top: .08, bottom: .08 }} }},
-            leftPriceScale: {{ visible: false }},
+            leftPriceScale: {{ visible: Boolean(payload.drawing_scope &&
+                (payload.lines || []).some(item => item.normalized)) }},
             timeScale: {{
                 borderColor: theme.border,
                 timeVisible: true,
@@ -220,8 +223,13 @@ export default function(component) {{
         }}, pricePane);
         const candleData = Array.from(payload.candles || []);
         candles.setData(candleData);
+        if (payload.drawing_scope) {{
+            addTrendLineTools(LWC, chart, candles, root, pricePane, theme, payload.drawing_scope);
+        }}
 
         const series = new Map([['candles', candles]]);
+        const overlayColors = ['#d97706', '#0891b2', '#db2777', '#7c3aed', '#16a34a'];
+        let overlayIndex = 0;
         Array.from(payload.lines || []).forEach((item) => {{
             const [color, lineWidth] = roleStyle(item.role);
             const options = {{
@@ -230,6 +238,15 @@ export default function(component) {{
                 crosshairMarkerVisible: true,
             }};
             if (item.price_scale) options.priceScaleId = String(item.price_scale);
+            if (String(item.role).startsWith('overlay:')) {{
+                options.color = overlayColors[overlayIndex++ % overlayColors.length];
+                options.lineWidth = 2;
+                if (payload.drawing_scope) {{
+                    options.priceScaleId = item.normalized ? 'left' : 'right';
+                    if (item.normalized) options.priceFormat = {{ type: 'custom', minMove: .01,
+                        formatter: value => `${{(value - 100).toFixed(2)}} %` }};
+                }}
+            }}
             const line = chart.addSeries(LWC.LineSeries, options, paneIndex(item.pane));
             line.setData(Array.from(item.data || []));
             series.set(String(item.role), line);

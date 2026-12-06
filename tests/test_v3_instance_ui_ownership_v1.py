@@ -8,7 +8,7 @@ def test_tradingdesk_and_fleet_share_instance_owned_controls():
     assert 'save_autotrader_config_v3(desired)' in shared
     assert 'save_execution_policy_v3(desired_policy)' in shared
     assert 'render_v3_instance_controls_v1(by_id[selected]' in desk
-    assert "render_v3_instance_controls_v1(item,key_prefix='fleet')" in fleet
+    assert "render_v3_instance_controls_v1(item, key_prefix='fleet')" in fleet
 
 
 def test_autotrader_page_is_fleet_first_not_duplicate_config_form():
@@ -51,5 +51,5 @@ def test_instance_ui_shows_persisted_active_identity_and_explicit_unsaved_select
     assert "Valgt, ikke lagret:" in shared
     assert "LIVE PÅ · {account_title} · {active_label}" in shared
     assert "Slå LIVE av · behold posisjon" in shared
-    assert "account_title=account_name or item.account_id" in fleet
+    assert "{item.account_id} · {item.market_name}" in fleet
     assert "strategy_display_label_v3" in fleet

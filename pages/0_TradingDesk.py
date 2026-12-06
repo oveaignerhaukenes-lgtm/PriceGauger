@@ -39,6 +39,9 @@ from tradingdesk_automanage_panel_v2 import (
     render_tradingdesk_automanage_pnl_chart_v2,
 )
 from tradingdesk_ui.charts.lightweight.adapters import load_lightweight_trade_markers_v1
+from tradingdesk_v3_trade_charts_v1 import render_tradingdesk_trade_charts_v1
+from tradingdesk_chart_comparison_v1 import align_comparison_bars_v1
+from ui_latency_v1 import UiLatency, render_ui_latency_v1
 from tradingdesk_ui.charts.lightweight.direct_contract import (
     build_lightweight_direct_live_payload_v1,
     build_lightweight_forming_delta_v1,
@@ -116,12 +119,14 @@ with header_right:
 
 store = RealtimeMarketDataStore()
 forming_store = FormingCandleStore()
+workspace_timing = UiLatency()
 try:
-    baseline_contexts = load_trading_desk_contexts_v2()
+    baseline_contexts = workspace_timing.call('Last arbeidsområder', load_trading_desk_contexts_v2)
 except Exception as exc:
     st.warning(f"TradingDesk kunne ikke lese v2-workspaces: {exc}")
     st.caption("Legacy analyse/forecast brukes ikke som skjult fallback etter v2-cutover.")
     st.stop()
+workspace_timing.record(st.session_state, 'TradingDesk · arbeidsområder', Markeder=len(baseline_contexts))
 
 all_markets = tuple(sorted(baseline_contexts))
 hidden_markets = hidden_tradingdesk_markets_v2(all_markets)
@@ -388,7 +393,7 @@ def _load_active_context() -> TradingDeskV2Context | None:
 
 def _load_trade_markers() -> tuple:
     try:
-        return tuple(load_lightweight_trade_markers_v1(market))
+        return tuple(load_lightweight_trade_markers_v1(market, manual_only=True))
     except Exception:
         return ()
 
@@ -580,6 +585,7 @@ def _load_standalone_chart_payload():
         str(context.instrument.provider_instrument_id),
         str(context.instrument.asset_type), closed, markers,
         tuple(str(name) for name in indicator_names), int(chart_height),
+        tuple((name, baseline_contexts[name].instrument_id) for name in overlays), overlay_mode,
         float(price_panel_pct), bool(forming is not None),
     )
     cached = st.session_state.get(_FULL_CHART_CACHE_KEY)
@@ -592,12 +598,27 @@ def _load_standalone_chart_payload():
             ), closed, forming
 
     technical, selected_indicators = _load_chart_indicators_v1(closed)
+    comparison_bars = dict.fromkeys(overlays, ())
+    for name in overlays:
+        try:
+            comparison_bars[name], _ = load_live_test_snapshot_v1(
+                market=name, timeframe=timeframe, window_hours=window_hours,
+                instrument=baseline_contexts[name].instrument,
+            )
+        except Exception:
+            if not refresh_only:
+                st.caption(f"Sammenligningsdata for {name} er utilgjengelige.")
+    if overlays and overlay_mode == OVERLAY_NORMALIZED:
+        aligned = align_comparison_bars_v1(market, closed, comparison_bars)
+        comparison_bars = {name: aligned.get(name, ()) for name in (market, *overlays)}
+        if not aligned and not refresh_only:
+            st.caption("Ingen felles ferdig candle for prosentvis sammenligning.")
     payload = build_lightweight_direct_live_payload_v1(
         market=market,
         timeframe=timeframe,
         primary=closed,
-        overlays={},
-        overlay_mode="Normalisert %",
+        overlays=comparison_bars,
+        overlay_mode=overlay_mode,
         indicators=technical,
         indicator_names=selected_indicators,
         indicator_timeframes={INDICATOR_MACD: timeframe},
@@ -606,6 +627,8 @@ def _load_standalone_chart_payload():
         trade_markers=_load_trade_markers(),
         forming_candle=forming,
     )
+    payload["drawing_scope"] = f"{context.instrument_id}:{timeframe}"
+    payload["signature"] += f"|td-instrument:{context.instrument_id}"
     st.session_state[_FULL_CHART_CACHE_KEY] = (revision, now_tick, payload)
     return payload, closed, forming
 
@@ -613,14 +636,17 @@ def _load_standalone_chart_payload():
 def _render_live_chart(*, refresh_only: bool = False) -> None:
     # Keep this integration identical to pages/0_Live_Chart.py. In particular,
     # the visible chart stays outside the fragment and is never remounted on ticks.
+    timing = UiLatency()
     st.session_state[_FRAGMENT_REFRESH_FLAG] = bool(refresh_only)
-    payload, closed, forming = _load_standalone_chart_payload()
+    with timing.phase('Data og grafinnhold'):
+        payload, closed, forming = _load_standalone_chart_payload()
     if payload is None:
         if not refresh_only:
             st.info("Live chart venter på eksplisitt aktiv v2-instrumentidentitet.")
         return
     chart_key = f"standalone-live-chart-v1:{market}:{timeframe}"
-    render_lightweight_simple_live_v2(payload, key=chart_key, refresh_only=refresh_only)
+    with timing.phase('Klargjør grafkomponent'):
+        render_lightweight_simple_live_v2(payload, key=chart_key, refresh_only=refresh_only)
     if refresh_only:
         # Markers are loaded on every 1s fragment tick (adapter TTL: 3s).
         # Surface ingestion status rather than silently presenting old arrows.
@@ -659,8 +685,11 @@ def _render_live_chart(*, refresh_only: bool = False) -> None:
     else:
         st.caption(
             "Live Chart-baseline: canonical closed bars + live forming. "
-            "Handelspiler viser bekreftede AutoTrader- og manuelle handler, ikke uutførte signaler."
+            "Manuelle Saxo-handler kan vises her. AutoTrader-handler ligger under Handelskart."
         )
+    variant = 'første graf' if not refresh_only else ('candle' if payload.get('delta_only') else 'hel oppdatering')
+    timing.record(st.session_state, f'TradingDesk · {variant}',
+                  Prisstolper=len(closed), Sammenligninger=len(overlays), Indikatorer=len(indicator_names))
 
 
 @st.fragment(run_every="1000ms")
@@ -706,6 +735,7 @@ with chart_column:
     # rerun replaces its own elements, which otherwise unmounts the chart every tick.
     _render_live_chart()
     _refresh_live_chart_data()
+    render_tradingdesk_trade_charts_v1(baseline_contexts.get(market))
     st.fragment(run_every=f"{V2_ANALYSIS_REFRESH_SECONDS}s" if auto_refresh else None)(_render_v2_analysis)()
     _render_automanager_workspace()
     # The historical SIM / Strategy Lab panel was dropped when the live chart
@@ -730,3 +760,4 @@ with chart_column:
             render_tradingdesk_automanage_pnl_chart_v2(
                 baseline_context, auto_refresh=False, include_sim_lab=False,
             )
+    render_ui_latency_v1(key='tradingdesk')

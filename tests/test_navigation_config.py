@@ -73,14 +73,13 @@ def test_every_existing_route_preserved_once():
 
 def test_v3_operational_v4_research():
     assert [p["title"] for p in PAGE_GROUPS[""]]==[
-        "Oversikt","TradingDesk","Live Chart","AutoTrader V3","Markedsfilter",
-        "Signal Studio","Autodesk","Live-Sim Lab"]
+        "Oversikt","AutoTrader V3","Markedsfilter","Markedsmodeller","Signal Studio",
+        "Live-Sim Lab","TradingDesk","Live Chart","Autodesk"]
     research={p["page"]:p["title"] for p in PAGE_GROUPS["Forskning · PAPER"]}
     assert research["pages/0_AutoTrader_V4.py"]=="Strategiforskning · V4"
     assert "pages/0_Strategy_Lab_V2.py" in research
     assert "pages/7_Forecast_Learning.py" in research
     assert "pages/0_Markedsrytme.py" in {p["page"] for p in PAGE_GROUPS["Analyse"]}
-    assert "pages/0_Markedsmodeller.py" in {p["page"] for p in PAGE_GROUPS["Analyse"]}
 
 
 def test_canonical_analysis_and_connections():

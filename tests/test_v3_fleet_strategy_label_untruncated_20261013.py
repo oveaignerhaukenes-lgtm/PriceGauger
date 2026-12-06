@@ -8,7 +8,7 @@ def test_fleet_renders_strategy_in_full_width_text_not_metric():
     source=Path("autotrader_v3_fleet_ui_v1.py").read_text(encoding="utf-8")
     assert "st.markdown(f'**Strategi:** {light.symbol} {active_label} · **{light.label}**')" in source
     assert ".metric('Strategi',active_label)" not in source
-    assert "c=st.columns([2,1,1,1])" in source
+    assert "c=st.columns([3,1,1])" in source
 
 
 def test_regime_and_signal_periods_are_visible_in_strategy_label():

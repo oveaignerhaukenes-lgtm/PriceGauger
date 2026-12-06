@@ -226,19 +226,19 @@ def build_instance_inspection_payload_v1(
     }
 
 
-def render_v3_instance_inspection_v1(instance, *, key_prefix="fleet") -> None:
-    """Embedded below each V3 instance in Fleet and TradingDesk; default idle."""
+def render_v3_instance_ai_settings_v1(instance, *, key_prefix) -> None:
+    """Keep AI settings with the instance controls."""
     instance_id=str(instance.instance_id)
-    key=f"{key_prefix}:inspect:{instance_id}"
-    if not st.toggle("Vis handelskart, MACD, Stochastic og AI-minne",
-                     value=False,key=key):
+    panel = st.expander("AI Manager", key=f"{key_prefix}:ai-settings:{instance_id}", on_change="rerun")
+    if not panel.open:
         return
     config=load_autotrader_config_v3(instance_id)
     live_ai_enabled=('ai-loss-manager' in config.modifiers)
     manager_title=("AI Manager · LIVE (kan redusere/lukke posisjoner)"
                    if live_ai_enabled else
                    "AI Manager · SHADOW (analyserer tap, ingen ordre)")
-    with st.expander(manager_title,expanded=False):
+    with panel:
+        st.markdown(f"**{manager_title}**")
         settings=shadow_settings_v1(instance_id)
         enabled=st.toggle("AI tapsvurdering på denne instansen",
                           value=settings["enabled"],
@@ -268,6 +268,11 @@ def render_v3_instance_inspection_v1(instance, *, key_prefix="fleet") -> None:
                     trigger_seconds=seconds)
                 st.success("AI SHADOW-innstillinger oppdatert.")
                 st.rerun()
+
+
+def render_v3_instance_inspection_v1(instance, *, config, key_prefix) -> None:
+    """TradingDesk history and decision ledger for one account and instance."""
+    instance_id = str(instance.instance_id)
     timeframe=str(config.timeframe)
     if timeframe not in TF_MINUTES:
         st.info("Grafen krever en fast signalperiode i aktiv konfigurasjon.")
