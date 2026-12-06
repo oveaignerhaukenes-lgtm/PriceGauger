@@ -103,3 +103,31 @@ def test_single_cohort_uses_seed_from_existing_equity_snapshot(monkeypatch):
 
     root.assert_not_called()
     assert (status.seed_capital, status.realized_net_pnl) == (500, 10)
+
+
+def test_cohort_chain_walks_latest_predecessors_once_and_terminates_cycles(tmp_path, monkeypatch):
+    from database import connect
+
+    path = tmp_path / 'cohorts.sqlite3'
+    with connect(path, force_sqlite=True) as db:
+        db.execute('''CREATE TABLE pg_v2_autotrader_strategy_switch_events (
+            event_id INTEGER PRIMARY KEY, from_pilot_key TEXT, to_pilot_key TEXT, created_at INTEGER
+        )''')
+        for event_id, parent, child, created_at in [
+            (1, 'obsolete', 'current', 1),
+            (2, 'middle', 'current', 3),
+            (3, ' root ', 'middle', 2),
+            (4, 'current', 'root', 4),
+            (5, 'unrelated', 'other', 5),
+        ]:
+            db.execute('INSERT INTO pg_v2_autotrader_strategy_switch_events VALUES (?, ?, ?, ?)',
+                       (event_id, parent, child, created_at))
+    reads = []
+
+    def tracked_connect():
+        reads.append(path)
+        return connect(path, force_sqlite=True)
+
+    monkeypatch.setattr(pilot_status, 'connect', tracked_connect)
+    assert pilot_status.capital_lineage_pilot_keys_v1('current') == ('root', 'middle', 'current')
+    assert reads == [path]

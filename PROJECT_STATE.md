@@ -13,6 +13,7 @@
 ## 2026-12-06 · TradingDesk handelskart
 
 - Pilotstatus is opt-in. Its timing separates enrollment, equity, cohort lookup, closed-trade counts and last OPEN, and it uses the position observations already read by AutoManager. The chart caches only the read-only sync status for five seconds.
+- The measured 67-cohort chain accounted for 1.27 s of 1.33 s in Pilotstatus. Follow the exact latest predecessor using one indexed recursive query, preserving oldest-to-current order and stopping at repeated pilot keys. No ledger or order writes.
 - AutoManager's shared V3 administration loads only on demand in its own fragment. The selected card checks and displays exact-scope pending order locks even while administration is closed. The 10-second position/close/chart/pilot fragment remains independent. New phase timers isolate each of those reads from V3 settings.
 - AutoManager defers P/L/history and the instance creator's remote reads until requested. SIM has a single entry point under the existing Strategy Lab section. The initial account view reuses the active enrollment list within one render, while existing order controls still resolve fresh state independently. The timing panel separates Saxo account/position reads from registry and strategy reads.
 - Price chart, Handelskart and timing diagnostics start before optional analysis/Companion and AutoManager. Both heavy workspaces load on demand. Opening them preserves their existing controls and refresh settings, and measures their server phases separately.

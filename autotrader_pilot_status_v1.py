@@ -77,28 +77,41 @@ def capital_lineage_pilot_keys_v1(pilot_key: str) -> tuple[str, ...]:
     This walk reconstructs that lineage without changing execution/accounting tables.
     """
     current = str(pilot_key)
+    try:
+        with connect() as db:
+            rows = db.execute(
+                """
+                WITH RECURSIVE lineage(pilot_key, child_key) AS (
+                    SELECT CAST(? AS TEXT), CAST(NULL AS TEXT)
+                    UNION
+                    SELECT TRIM(event.from_pilot_key), lineage.pilot_key
+                    FROM lineage
+                    JOIN pg_v2_autotrader_strategy_switch_events AS event
+                      ON event.event_id = (
+                          SELECT candidate.event_id
+                          FROM pg_v2_autotrader_strategy_switch_events AS candidate
+                          WHERE candidate.to_pilot_key = lineage.pilot_key
+                          ORDER BY candidate.created_at DESC
+                          LIMIT 1
+                      )
+                    WHERE TRIM(event.from_pilot_key) <> ''
+                )
+                SELECT pilot_key, child_key FROM lineage
+                """,
+                (current,),
+            ).fetchall()
+    except Exception:
+        return (current,)
+
+    # UNION terminates cyclic histories in SQL. Preserve the same order and
+    # stop before the first repeated pilot when rebuilding the chain.
+    parent_by_child = {
+        _row_value(row, 'child_key', 1): _row_value(row, 'pilot_key', 0)
+        for row in rows if _row_value(row, 'child_key', 1) is not None
+    }
     reverse_lineage = [current]
     seen = {current}
-    while True:
-        try:
-            with connect() as db:
-                row = db.execute(
-                    """
-                    SELECT from_pilot_key
-                    FROM pg_v2_autotrader_strategy_switch_events
-                    WHERE to_pilot_key = ?
-                    ORDER BY created_at DESC
-                    LIMIT 1
-                    """,
-                    (current,),
-                ).fetchone()
-        except Exception:
-            break
-        if row is None:
-            break
-        source = str(_row_value(row, "from_pilot_key", 0, "") or "").strip()
-        if not source or source in seen:
-            break
+    while (source := parent_by_child.get(current)) and source not in seen:
         reverse_lineage.append(source)
         seen.add(source)
         current = source
