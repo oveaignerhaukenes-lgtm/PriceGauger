@@ -636,6 +636,26 @@ def _load_standalone_chart_payload():
     return payload, closed, forming
 
 
+@st.cache_data(ttl=5, show_spinner=False)
+def _manual_marker_sync_status():
+    from database import connect, using_postgres
+
+    if not using_postgres():
+        return None
+    try:
+        with connect() as db:
+            row = db.execute("""
+                SELECT last_success_at, last_error
+                FROM pg_v2_saxo_manual_trade_marker_sync
+                ORDER BY last_success_at DESC NULLS LAST LIMIT 1
+            """).fetchone()
+    except Exception:
+        return None
+    if row is None:
+        return None, None
+    return row['last_success_at'], row['last_error']
+
+
 def _render_live_chart(*, refresh_only: bool = False) -> None:
     # Keep this integration identical to pages/0_Live_Chart.py. In particular,
     # the visible chart stays outside the fragment and is never remounted on ticks.
@@ -651,29 +671,17 @@ def _render_live_chart(*, refresh_only: bool = False) -> None:
     with timing.phase('Klargjør grafkomponent'):
         render_lightweight_simple_live_v2(payload, key=chart_key, refresh_only=refresh_only)
     if refresh_only:
-        # Markers are loaded on every 1s fragment tick (adapter TTL: 3s).
-        # Surface ingestion status rather than silently presenting old arrows.
-        try:
-            from database import connect, using_postgres
-            if using_postgres():
-                with connect() as db:
-                    rows = db.execute("""
-                        SELECT last_success_at, last_error
-                        FROM pg_v2_saxo_manual_trade_marker_sync
-                        ORDER BY last_success_at DESC NULLS LAST LIMIT 1
-                    """).fetchall()
-                if rows:
-                    latest = rows[0]
-                    success = latest["last_success_at"] if isinstance(latest, dict) else latest[0]
-                    error = latest["last_error"] if isinstance(latest, dict) else latest[1]
-                    if error:
-                        st.warning(f"Saxo-handelspiler: synkroniseringsfeil · {error}")
-                    else:
-                        st.caption(f"Saxo-handelspiler: sist synkronisert {success} · oppdateres automatisk")
-                else:
-                    st.caption("Saxo-handelspiler: ingen synkroniseringsstatus ennå")
-        except Exception:
-            pass
+        # Only the display status has this TTL. The candle clock and marker data are independent.
+        with timing.phase('Synkstatus for manuelle handler'):
+            marker_status = _manual_marker_sync_status()
+        if marker_status is not None:
+            success, error = marker_status
+            if error:
+                st.warning(f"Saxo-handelspiler: synkroniseringsfeil · {error}")
+            elif success:
+                st.caption(f"Saxo-handelspiler: sist synkronisert {success} · oppdateres automatisk")
+            else:
+                st.caption("Saxo-handelspiler: ingen synkroniseringsstatus ennå")
         c1, c2, c3 = st.columns(3)
         c1.metric("Lukkede bars", len(closed))
         c2.metric("Forming", "LIVE" if forming is not None else "ingen")

@@ -7,6 +7,7 @@ from trading_desk_v2_context import TradingDeskV2Context
 from tradingdesk_automanager_simple_v1 import _active_live_for_context_v1, _direction_v1, _exact_observation_v1
 from autotrader_risk_control_v2 import PositionObservationV2, _position_observations_v2
 from saxo_provider import configured_client
+from ui_latency_v1 import UiLatency
 
 
 def _fmt_money_v1(value: float, currency: str) -> str:
@@ -20,20 +21,29 @@ def render_tradingdesk_pilot_status_panel_v1(
     account_id: str | None = None,
 ) -> None:
     """Show audited pilot capital/trade status without acquiring execution authority."""
-    client = configured_client()
-    if client is None:
+    if not st.toggle('Vis Pilotstatus', key=f'td:pilot-status:{context.market_id}:{context.instrument_id}'):
         return
+    timing = UiLatency()
     try:
-        enrollment = _active_live_for_context_v1(context, account_id=account_id)
+        enrollment = timing.call('Valgt pilot', _active_live_for_context_v1, context, account_id=account_id)
         if enrollment is None:
+            st.caption('Ingen aktiv LIVE-pilot for valgt konto og instrument.')
             return
-        status = load_pilot_status_v1(enrollment.pilot_key)
-        current_observations = observations if observations is not None else _position_observations_v2(client)
+        status = load_pilot_status_v1(enrollment.pilot_key, phase=timing.phase)
+        current_observations = observations
+        if current_observations is None:
+            client = timing.call('Saxo-klient', configured_client)
+            if client is None:
+                st.caption('Saxo-posisjon er utilgjengelig.')
+                return
+            current_observations = timing.call('Saxo-posisjon', _position_observations_v2, client)
         observation = _exact_observation_v1(enrollment, current_observations)
         direction = _direction_v1(observation)
     except Exception as exc:
         st.caption(f"Pilotstatus venter: {exc}")
         return
+    finally:
+        timing.record(st.session_state, 'AutoManager · Pilotstatus')
 
     with st.container(border=True):
         st.markdown("**Pilotstatus**")

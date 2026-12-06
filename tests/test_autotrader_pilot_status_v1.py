@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from autotrader_pilot_equity_v2 import pilot_equity_snapshot_v2
 from autotrader_pilot_status_v1 import pilot_status_from_snapshot_v1
+import autotrader_pilot_status_v1 as pilot_status
 
 
 def test_pilot_status_compounds_seed_plus_realized_pnl() -> None:
@@ -84,3 +85,21 @@ def test_status_exposes_execution_allocation_and_entry_budget():
     assert status.equity == 600.0
     assert status.capital_allocation == 1100.0
     assert status.entry_budget == 1200.0
+
+
+def test_single_cohort_uses_seed_from_existing_equity_snapshot(monkeypatch):
+    from unittest.mock import Mock
+
+    snapshot = pilot_equity_snapshot_v2(pilot_key='pilot', seed_capital=500,
+                                        realized_net_pnl_entries=(10,), currency='NOK')
+    root = Mock()
+    monkeypatch.setattr(pilot_status, 'load_pilot_equity_v2', lambda **_: snapshot)
+    monkeypatch.setattr(pilot_status, 'capital_lineage_pilot_keys_v1', lambda _: ('pilot',))
+    monkeypatch.setattr(pilot_status, '_original_seed_v1', root)
+    monkeypatch.setattr(pilot_status, '_trade_counts_v1', lambda _: (1, 1, 0, 0))
+    monkeypatch.setattr(pilot_status, '_latest_open_v1', lambda _: (None,) * 6)
+
+    status = pilot_status.load_pilot_status_v1('pilot')
+
+    root.assert_not_called()
+    assert (status.seed_capital, status.realized_net_pnl) == (500, 10)
