@@ -2,7 +2,7 @@
 
 Quotes are written only when the Saxo streaming adapter reports *tradable*
 undelayed bid AND ask for exact Saxo UICs. Tech100 capture is unchanged;
-gold/silver/US500 capture is restricted to scheduled macro-release windows.
+Other instruments are captured only during scheduled macro-release windows.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from database import connect
-from macro_release_lag_observer_v1 import market_group, release_in_capture_window
+from macro_release_lag_observer_v1 import MACRO_CAPTURE_GROUPS, market_group, release_in_capture_window
 
 
 def _utc(value):
@@ -55,7 +55,7 @@ class HyperQuoteRecorder:
         if not is_tech:
             # No additional Saxo requests. Capture other already-subscribed
             # macro markets only near scheduled releases.
-            if market_group(name) not in ("Gull", "Sølv", "US500"):
+            if market_group(name) not in MACRO_CAPTURE_GROUPS:
                 return False
             try:
                 if not release_in_capture_window(now or datetime.now(timezone.utc)):

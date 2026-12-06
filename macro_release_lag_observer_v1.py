@@ -11,16 +11,20 @@ from math import isfinite
 from typing import Any, Mapping
 import re
 
-# Confirmed release clock from BLS 2026-11 calendar: 08:30 America/New_York,
-# equivalent to 13:30 UTC in November 2026.
+# Bounded set of events verified against the monthly BLS and Fed calendars.
 RELEASES = (
     ("NFP", "2026-11-06T13:30:00+00:00"),
     ("CPI", "2026-11-10T13:30:00+00:00"),
     ("PPI", "2026-11-13T13:30:00+00:00"),
+    ("FOMC", "2026-12-09T19:00:00+00:00"),
+    ("FOMC pressekonferanse", "2026-12-09T19:30:00+00:00"),
+    ("CPI", "2026-12-10T13:30:00+00:00"),
 )
 PRE_SECONDS = 180
-POST_SECONDS = 900
-HORIZONS = (1, 2, 5, 10, 20, 30, 60, 120, 300, 600)
+HORIZONS = (1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 900, 1800, 2700, 3600)
+HORIZON_QUOTE_WAIT_SECONDS = 2.5
+POST_SECONDS = HORIZONS[-1] + 3  # Allow the first usable quote after the hour.
+MACRO_CAPTURE_GROUPS = ("Gull", "Sølv", "US500", "DXY")
 MAX_RECEIVE_AGE_SECONDS = 5.0
 MAX_RELEASE_QUOTE_GAP_SECONDS = 6.0
 
@@ -58,6 +62,8 @@ def market_group(name: str) -> str | None:
         return "Sølv"
     if "US500" in token or "SP500" in token:
         return "US500"
+    if token == "DXY" or token.startswith(("DXY", "USDOLLARINDEX")):
+        return "DXY"
     return None
 
 
@@ -96,7 +102,8 @@ def _bps(current: float, initial: float) -> float:
     return (current / initial - 1.0) * 10000.0
 
 
-def _at_or_after(quotes: list[dict[str, Any]], target: datetime, max_wait: float = 2.5):
+def _at_or_after(quotes: list[dict[str, Any]], target: datetime,
+                 max_wait: float = HORIZON_QUOTE_WAIT_SECONDS):
     return next(
         (q for q in quotes if target <= q["received"] <= target + timedelta(seconds=max_wait)),
         None,
@@ -173,7 +180,7 @@ def study_release(rows: list[Mapping[str, Any]], *, event: str | datetime,
         group = item["market"]
         if group not in strongest or item["quotes"] > strongest[group]["quotes"]:
             strongest[group] = item
-    chosen = [strongest[g] for g in ("Gull", "Sølv", "Tech100", "US500")
+    chosen = [strongest[g] for g in ("Gull", "Sølv", "Tech100", "US500", "DXY")
               if g in strongest]
     gold = next((x for x in chosen if x["market"] == "Gull"), None)
     tech = next((x for x in chosen if x["market"] == "Tech100"), None)
