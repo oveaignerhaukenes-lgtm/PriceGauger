@@ -252,6 +252,7 @@ def load_v2_overview_snapshots(
     *,
     requested_horizons: Mapping[str, int] | None = None,
     interpreter_by_market: Mapping[str, bool] | None = None,
+    market_names: tuple[str, ...] | None = None,
     db_path: str = "pricegauger.db",
 ) -> dict[str, OverviewTechnicalV2]:
     """Load read-only persisted v2 workspaces and cheap cached compositions."""
@@ -263,10 +264,13 @@ def load_v2_overview_snapshots(
     result: dict[str, OverviewTechnicalV2] = {}
     requested_horizons = requested_horizons or {}
     interpreter_by_market = interpreter_by_market or {}
+    selected = None if market_names is None else frozenset(market_names)
     delay_by_market = _feed_delay_by_market(db_path)
     for row in rows:
         market_id = int(row["market_id"] if isinstance(row, dict) else row[0])
         market = str(row["name"] if isinstance(row, dict) else row[1])
+        if selected is not None and market not in selected:
+            continue
         try:
             workspace = load_workspace_v2(
                 market_id=market_id,

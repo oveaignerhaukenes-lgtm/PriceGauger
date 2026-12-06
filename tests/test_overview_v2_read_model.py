@@ -5,6 +5,30 @@ from types import SimpleNamespace
 from overview_v2_read_model import project_workspace_v2
 
 
+def test_selected_market_skips_workspace_and_chart_reads_for_all_other_markets(monkeypatch):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+    import overview_v2_read_model as read_model
+
+    db = Mock()
+    db.execute.return_value.fetchall.return_value = [dict(market_id=7, name='Gold'), dict(market_id=8, name='Silver')]
+    workspace = SimpleNamespace(as_of='2026-12-04', technical_baselines={3600: object()})
+    workspace_loader = Mock(return_value=workspace)
+    history = Mock(return_value=())
+    for name, value in {
+        'connect': lambda _: nullcontext(db), '_feed_delay_by_market': lambda _: {},
+        'load_workspace_v2': workspace_loader, 'load_overview_chart_history': history,
+        '_recent_forecast_ghosts': Mock(return_value=()), 'project_workspace_v2': Mock(return_value='forecast'),
+    }.items():
+        monkeypatch.setattr(read_model, name, value)
+
+    assert read_model.load_v2_overview_snapshots(market_names=('Gold',)) == {'Gold': 'forecast'}
+    assert workspace_loader.call_count == 1
+    assert workspace_loader.call_args.kwargs['market_id'] == 7
+    assert history.call_count == 1
+    assert history.call_args.kwargs['market'] == 'Gold'
+
+
 def _workspace():
     state = SimpleNamespace(
         trend_state="BULLISH",

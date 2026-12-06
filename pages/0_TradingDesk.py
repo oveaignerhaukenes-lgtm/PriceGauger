@@ -28,7 +28,9 @@ from trading_desk_indicators import (
     calculate_indicators,
     clip_indicators,
 )
-from trading_desk_v2_context import TradingDeskV2Context, load_trading_desk_contexts_v2
+from trading_desk_v2_context import (
+    TradingDeskV2Context, load_trading_desk_contexts_v2, load_trading_desk_instruments_v2,
+)
 from tradingdesk_workspace_state_v2 import (
     hidden_tradingdesk_markets_v2,
     set_tradingdesk_market_hidden_v2,
@@ -121,12 +123,12 @@ store = RealtimeMarketDataStore()
 forming_store = FormingCandleStore()
 workspace_timing = UiLatency()
 try:
-    baseline_contexts = workspace_timing.call('Last arbeidsområder', load_trading_desk_contexts_v2)
+    baseline_contexts = workspace_timing.call('Les instrumentregister', load_trading_desk_instruments_v2)
 except Exception as exc:
     st.warning(f"TradingDesk kunne ikke lese v2-workspaces: {exc}")
     st.caption("Legacy analyse/forecast brukes ikke som skjult fallback etter v2-cutover.")
     st.stop()
-workspace_timing.record(st.session_state, 'TradingDesk · arbeidsområder', Markeder=len(baseline_contexts))
+workspace_timing.record(st.session_state, 'TradingDesk · instrumentregister', Markeder=len(baseline_contexts))
 
 all_markets = tuple(sorted(baseline_contexts))
 hidden_markets = hidden_tradingdesk_markets_v2(all_markets)
@@ -243,30 +245,7 @@ with controls_column:
     )
 
     with st.expander("V2 marked / analyse", expanded=True):
-        st.caption(f"Analyseinnstillinger for {market}.")
-        baseline_view = baseline_context.forecast
-
-        horizons = tuple(sorted(int(value) for value in baseline_view.available_horizons))
-        default_horizon = min(horizons, key=lambda value: (abs(value - 4 * 3600), value))
-        selected_horizon = st.selectbox(
-            "Prognosehorisont",
-            horizons,
-            index=horizons.index(default_horizon),
-            format_func=_horizon_label,
-            key=f"tradingdesk-v2-horizon:{market}",
-        )
-        use_interpreter = st.checkbox(
-            "Technical Interpreter",
-            value=False,
-            disabled=not baseline_view.interpreter_available,
-            help=(
-                "Komponerer bare fingerprint-matchet cached v2 layer-output."
-                if baseline_view.interpreter_available
-                else "Ingen kompatibel cached Technical Interpreter-output finnes for dette workspace-snapshotet."
-            ),
-            key=f"tradingdesk-v2-interpreter:{market}",
-        )
-
+        st.caption("Prognoseinnstillingene ligger under Analyse og Companion.")
         if baseline_context.instrument is None:
             st.warning("Ingen aktiv/subscribed v2-instrumentkilde. Chart og AutoManager er deaktivert for markedet.")
 
@@ -382,8 +361,9 @@ def _load(name: str, *, range_start: datetime, range_end: datetime, limit: int =
 def _load_active_context() -> TradingDeskV2Context | None:
     try:
         contexts = load_trading_desk_contexts_v2(
-            requested_horizons={market: int(selected_horizon)},
-            interpreter_by_market={market: bool(use_interpreter)},
+            market_names=(market,),
+            requested_horizons={market: int(st.session_state.get(f"tradingdesk-v2-horizon:{market}", 4 * 3600))},
+            interpreter_by_market={market: bool(st.session_state.get(f"tradingdesk-v2-interpreter:{market}", False))},
         )
     except Exception as exc:
         st.warning(f"Kunne ikke oppdatere v2 TradingDesk-context: {exc}")
@@ -401,11 +381,20 @@ def _load_trade_markers() -> tuple:
 def _render_v2_analysis(*, include_companion: bool = True) -> None:
     timing = UiLatency()
     context = timing.call('Hent analysegrunnlag', _load_active_context)
-    if context is None:
+    if context is None or context.forecast is None:
         st.info("V2-workspace er ikke tilgjengelig for valgt marked/horizon.")
         return
 
     view = context.forecast
+    if include_companion:
+        horizons = tuple(sorted(int(value) for value in view.available_horizons))
+        if horizons:
+            horizon_key = f"tradingdesk-v2-horizon:{market}"
+            if st.session_state.get(horizon_key) not in horizons:
+                st.session_state[horizon_key] = view.horizon_seconds
+            st.selectbox("Prognosehorisont", horizons, format_func=_horizon_label, key=horizon_key)
+        st.checkbox("Technical Interpreter", disabled=not view.interpreter_available,
+                    key=f"tradingdesk-v2-interpreter:{market}")
     status_label = f"{context.health.status} · {context.health.detail}"
     st.subheader("PriceGauger v2")
     identity = f"market_id {context.market_id}"
@@ -442,7 +431,7 @@ def _render_v2_analysis_snapshot() -> None:
 
 def _render_companion_workspace() -> None:
     context = _load_active_context()
-    if context is not None:
+    if context is not None and context.forecast is not None:
         render_companion_panel_v2(context.forecast)
 
 
@@ -714,7 +703,7 @@ def _refresh_live_chart_data() -> None:
 
 def _render_automanager_workspace() -> None:
     timing = UiLatency()
-    context = timing.call('Hent AutoManager-grunnlag', _load_active_context)
+    context = baseline_context
     st.divider()
     header_left, header_right = st.columns([5, 1])
     with header_left:
@@ -731,8 +720,8 @@ def _render_automanager_workspace() -> None:
         "Feltet «LIVE-pilot» under execution viser bare piloter som allerede er aktive. "
         "Selve strategivalget ligger i AutoManager-kortet under åpen posisjon; MTF 30/10/5 er nå et LIVE-kapabelt alternativ der."
     )
-    if context is None:
-        st.info("AutoManager venter på aktivt v2-workspace.")
+    if context.instrument is None:
+        st.info("AutoManager venter på et aktivt Saxo-instrument.")
         return
     with st.container(border=True):
         with timing.phase('Posisjoner og kontroller'):
