@@ -22,7 +22,7 @@ class TradingDeskV2Context:
     market_id: int
     market_name: str
     instrument: InstrumentSourceV2 | None
-    forecast: OverviewTechnicalV2
+    forecast: OverviewTechnicalV2 | None
     health: TradingDeskV2Health
 
     @property
@@ -99,6 +99,7 @@ def load_trading_desk_contexts_v2(
     *,
     requested_horizons: Mapping[str, int] | None = None,
     interpreter_by_market: Mapping[str, bool] | None = None,
+    market_names: tuple[str, ...] | None = None,
 ) -> dict[str, TradingDeskV2Context]:
     """Load TradingDesk's authoritative v2 market/workspace identity.
 
@@ -109,6 +110,7 @@ def load_trading_desk_contexts_v2(
     views = load_v2_overview_snapshots(
         requested_horizons=requested_horizons,
         interpreter_by_market=interpreter_by_market,
+        market_names=market_names,
     )
     market_ids = _active_market_ids()
     sources = _sources_by_market()
@@ -136,5 +138,27 @@ def load_trading_desk_contexts_v2(
 
     # Safe UI workspace state only. Repeated calls in one Streamlit rerun are
     # idempotent and never rewrite an already-instantiated widget key unchanged.
+    if market_names is None:
+        sync_tradingdesk_workspace_state_v2(result.keys())
+    return result
+
+
+def load_trading_desk_instruments_v2() -> dict[str, TradingDeskV2Context]:
+    """Read active market and exact subscribed instrument identity without forecasts."""
+    market_ids = _active_market_ids()
+    sources = _sources_by_market()
+    result = {}
+    for market, market_id in market_ids.items():
+        candidates = sources.get(market, ())
+        instrument = candidates[-1] if candidates else None
+        health = (TradingDeskV2Health('NO_DATA', 'Analysegrunnlag lastes ved behov') if instrument else
+                  TradingDeskV2Health('DEGRADED', 'ingen aktiv/subscribed v2-instrumentkilde'))
+        result[market] = TradingDeskV2Context(
+            market_id=market_id,
+            market_name=market,
+            instrument=instrument,
+            forecast=None,
+            health=health,
+        )
     sync_tradingdesk_workspace_state_v2(result.keys())
     return result

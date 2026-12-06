@@ -12,6 +12,7 @@
 
 ## 2026-12-06 · TradingDesk handelskart
 
+- TradingDesk starts with active markets and exact subscribed Saxo identity. Instrument changes and AutoManager use that baseline without fetching forecasts. Opening analysis loads forecast/history only for the selected market, with horizon and Technical Interpreter controls in the analysis panel.
 - Pilotstatus is opt-in. Its timing separates enrollment, equity, cohort lookup, closed-trade counts and last OPEN, and it uses the position observations already read by AutoManager. The chart caches only the read-only sync status for five seconds.
 - The measured 67-cohort chain accounted for 1.27 s of 1.33 s in Pilotstatus. Follow the exact latest predecessor using one indexed recursive query, preserving oldest-to-current order and stopping at repeated pilot keys. No ledger or order writes.
 - AutoManager's shared V3 administration loads only on demand in its own fragment. The selected card checks and displays exact-scope pending order locks even while administration is closed. The 10-second position/close/chart/pilot fragment remains independent. New phase timers isolate each of those reads from V3 settings.

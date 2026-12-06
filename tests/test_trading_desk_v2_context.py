@@ -90,3 +90,42 @@ def test_workspace_without_active_v2_market_identity_is_not_surfaced(monkeypatch
     monkeypatch.setattr(module, "load_runtime_health_v2", lambda **kwargs: ())
 
     assert module.load_trading_desk_contexts_v2() == {}
+
+
+def test_instrument_catalog_keeps_exact_identity_without_loading_forecasts(monkeypatch):
+    from unittest.mock import Mock
+
+    forecast = Mock(side_effect=AssertionError('catalog must not load forecasts'))
+    sync = Mock()
+    monkeypatch.setattr(module, 'load_v2_overview_snapshots', forecast)
+    monkeypatch.setattr(module, '_active_market_ids', lambda: {'Gold': 7, 'Silver': 8})
+    monkeypatch.setattr(module, 'list_subscribed_sources_v2', lambda provider=None: (_instrument(),))
+    monkeypatch.setattr(module, 'sync_tradingdesk_workspace_state_v2', sync)
+
+    catalog = module.load_trading_desk_instruments_v2()
+
+    assert catalog['Gold'].instrument_id == 42
+    assert catalog['Gold'].forecast is None
+    assert catalog['Silver'].instrument is None
+    assert catalog['Silver'].health.status == 'DEGRADED'
+    assert tuple(sync.call_args.args[0]) == ('Gold', 'Silver')
+    forecast.assert_not_called()
+
+
+def test_scoped_analysis_does_not_narrow_saved_market_preferences(monkeypatch):
+    from unittest.mock import Mock
+
+    forecast = Mock(return_value={'Gold': _view()})
+    sync = Mock()
+    monkeypatch.setattr(module, 'load_v2_overview_snapshots', forecast)
+    monkeypatch.setattr(module, '_active_market_ids', lambda: {'Gold': 7, 'Silver': 8})
+    monkeypatch.setattr(module, '_sources_by_market', lambda: {'Gold': (_instrument(),)})
+    monkeypatch.setattr(module, 'load_runtime_health_v2', lambda **_: ())
+    monkeypatch.setattr(module, 'sync_tradingdesk_workspace_state_v2', sync)
+
+    contexts = module.load_trading_desk_contexts_v2(market_names=('Gold',))
+
+    assert tuple(contexts) == ('Gold',)
+    assert contexts['Gold'].forecast is not None
+    assert forecast.call_args.kwargs['market_names'] == ('Gold',)
+    sync.assert_not_called()
