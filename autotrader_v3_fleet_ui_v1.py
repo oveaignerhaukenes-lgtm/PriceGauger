@@ -91,8 +91,33 @@ def render_v3_fleet_pnl_v1(instances):
             st.write(f'{label} · {pnl.amount:+.2f} · uavklart enhet')
 
 
+@st.fragment
+def _render_instance_management_v1(item):
+    timing = UiLatency()
+    is_open = st.toggle('Administrer instansen', key=f'fleet:manage:{item.instance_id}')
+    if is_open:
+        with timing.phase('Administrasjonspanel'):
+            render_v3_instance_controls_v1(item, key_prefix='fleet')
+            render_v3_instance_ai_settings_v1(item,key_prefix='fleet')
+        timing.record(st.session_state, 'V3 · ett administrasjonspanel', Instanser=1)
+    else:
+        # The shared controls display the same exact-scope guard when open.
+        try:
+            pending = timing.call('Ordrelås', pending_order, account_id=item.account_id,
+                                  uic=int(item.uic), asset_type=item.asset_type)
+        except Exception:
+            st.warning('Ordrelåsstatus er utilgjengelig.')
+        else:
+            if pending:
+                st.warning(f"Uavklart ordrelås: {pending.get('state') or 'UNKNOWN'}. "
+                           'Åpne administrasjon for ordrekontroll.')
+    return is_open
+
+
 def render_v3_fleet_management_v1():
     timing = UiLatency()
+    st.button('Oppdater oversikten', key='fleet:refresh-overview',
+              help='Hent ny status og ordrediagnostikk for alle instansene.')
     instances = timing.call('Instansregister', bootstrap_v3_instances_from_enrollments_v1)
     if not instances: st.info('Ingen V3-instanser finnes ennå.'); return
     runtime, counts = timing.call('Workerstatus og handler', load_v3_fleet_status_v1,
@@ -134,23 +159,8 @@ def render_v3_fleet_management_v1():
                               owner_key=item.instance_id,engine_id='V3')
                 if d.request_state: st.caption(f'Execution: {d.request_state} · {d.request_detail or ""}')
             except Exception: pass
-            if st.toggle('Administrer instansen', key=f'fleet:manage:{item.instance_id}'):
-                open_controls += 1
-                with timing.phase('Åpne administrasjonspaneler'):
-                    render_v3_instance_controls_v1(item, key_prefix='fleet')
-                    render_v3_instance_ai_settings_v1(item,key_prefix='fleet')
-            else:
-                # The administration panel shows this same exact-scope guard
-                # when open. Keep the warning visible without loading the panel.
-                try:
-                    pending = timing.call('Ordrelåser', pending_order, account_id=item.account_id,
-                                          uic=int(item.uic), asset_type=item.asset_type)
-                except Exception:
-                    st.warning('Ordrelåsstatus er utilgjengelig.')
-                else:
-                    if pending:
-                        st.warning(f"Uavklart ordrelås: {pending.get('state') or 'UNKNOWN'}. "
-                                   'Åpne administrasjon for ordrekontroll.')
+            with timing.phase('Instanspaneler og ordrelåser'):
+                open_controls += int(bool(_render_instance_management_v1(item)))
     timing.record(st.session_state, 'V3 · administrasjon' if open_controls else 'V3 · oversikt',
                   Instanser=len(instances), Åpne_paneler=open_controls)
     render_v3_fleet_pnl_v1(instances)
