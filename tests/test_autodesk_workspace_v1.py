@@ -10,7 +10,7 @@ def test_autodesk_is_mounted_beside_tradingdesk() -> None:
     assert "pages/0_Autodesk.py" in paths
     assert paths.index("pages/0_TradingDesk.py") < paths.index("pages/0_Autodesk.py")
     assert paths.index("pages/0_Live_Chart.py") == paths.index("pages/0_TradingDesk.py") + 1
-    assert paths.index("pages/0_AutoTrader_V3.py") == paths.index("pages/0_Live_Chart.py") + 1
+    assert paths.index("pages/0_AutoTrader_V3.py") < paths.index("pages/0_TradingDesk.py")
     analysis = [item["page"] for item in PAGE_GROUPS["Analyse"]]
     assert analysis.index("pages/0_Markedsmodeller.py") == analysis.index("pages/0_Markedsrytme.py") + 1
 

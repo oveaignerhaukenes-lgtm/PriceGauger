@@ -8,7 +8,7 @@ def test_tradingdesk_and_fleet_share_instance_owned_controls():
     assert 'save_autotrader_config_v3(desired)' in shared
     assert 'save_execution_policy_v3(desired_policy)' in shared
     assert 'render_v3_instance_controls_v1(by_id[selected]' in desk
-    assert "render_v3_instance_controls_v1(item,key_prefix='fleet')" in fleet
+    assert "render_v3_instance_controls_v1(item, key_prefix='fleet')" in fleet
 
 
 def test_autotrader_page_is_fleet_first_not_duplicate_config_form():
