@@ -18,6 +18,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
     ui.container.side_effect = lambda **_: nullcontext()
     ui.expander.side_effect = lambda *_, **__: nullcontext()
     controls = Mock()
+    ai_settings = Mock()
     guards = Mock(return_value={'state': 'UNKNOWN'})
     config = SimpleNamespace(strategy_key='s', timeframe='1m', regime_timeframe='5m', modifiers=())
     status = {item.instance_id: ('RUNNING', '') for item in instances}
@@ -31,7 +32,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
         'load_v3_stop_go_lights_v1': lambda rows: {row[0]: Mock() for row in rows},
         'load_execution_diagnostic_v1': lambda **_: SimpleNamespace(request_state=None),
         'render_v3_instance_controls_v1': controls,
-        'render_v3_instance_inspection_v1': Mock(),
+        'render_v3_instance_ai_settings_v1': ai_settings,
         'pending_order': guards,
         'strategy_display_label_v3': lambda *_: 'Strategy',
         'load_v3_fleet_status_v1': lambda _: (status, dict.fromkeys(status, 0)),
@@ -43,8 +44,10 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
 
     if open_instance is None:
         controls.assert_not_called()
+        ai_settings.assert_not_called()
     else:
         controls.assert_called_once_with(instances[0], key_prefix='fleet')
+        ai_settings.assert_called_once_with(instances[0], key_prefix='fleet')
     closed_instances = [item for item in instances if item.instance_id != open_instance]
     assert [call.kwargs for call in guards.call_args_list] == [
         {'account_id': item.account_id, 'uic': item.uic, 'asset_type': item.asset_type}
