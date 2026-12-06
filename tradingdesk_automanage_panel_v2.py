@@ -6,6 +6,7 @@ from autotrader_v3_instance_controls_ui_v1 import render_v3_instance_controls_v1
 from autotrader_v3_instance_inspection_v1 import render_v3_instance_ai_settings_v1
 from autotrader_v3_instance_registry_v1 import bootstrap_v3_instances_from_enrollments_v1
 from autotrader_v3_multi_account_ui_v1 import render_v3_instance_creator_v1
+from autotrader_v3_order_guard_v1 import pending_order
 from database import using_postgres
 from trading_desk_v2_context import TradingDeskV2Context
 from tradingdesk_automanage_activity_ui_v2 import render_automanager_activity_log_v2
@@ -24,8 +25,11 @@ from tradingdesk_ui.charts.lightweight.pnl_strategy_lab_simple_v5 import (
 )
 from tradingdesk_ui.charts.navigation_sync import render_tradingdesk_navigation_sync_v1
 from tradingdesk_ui.charts.responsive_runtime import render_tradingdesk_responsive_runtime_v1
+from ui_latency_v1 import UiLatency
 
+@st.fragment
 def _render_v3_controls_for_market_v1(context:TradingDeskV2Context):
+    timing = UiLatency()
     expected_instrument_id=context.instrument_id
     st.divider(); st.markdown("**V3 · AutoTrader**")
     render_v3_instance_creator_v1(
@@ -45,19 +49,39 @@ def _render_v3_controls_for_market_v1(context:TradingDeskV2Context):
     st.markdown("**Valgt autotrader-instans**")
     st.caption("Strategi, periode, options og eksponering lagres på selve instansen og deles med fleet-visningen.")
     by_id={i.instance_id:i for i in instances}; selected=st.selectbox("Autotrader-instans",tuple(by_id),format_func=lambda k:f"{by_id[k].market_name} · konto {by_id[k].account_id} · UIC {by_id[k].uic}",key=f"td-v3-instance:{context.market_id}")
-    with st.container(border=True):
-        render_v3_instance_controls_v1(by_id[selected],key_prefix="tradingdesk")
-        render_v3_instance_ai_settings_v1(by_id[selected],key_prefix="tradingdesk")
+    show_controls = st.toggle('Administrer valgt V3-instans', key=f'td-v3-manage:{selected}')
+    if show_controls:
+        with st.container(border=True), timing.phase('V3-innstillinger'):
+            render_v3_instance_controls_v1(by_id[selected],key_prefix="tradingdesk")
+            render_v3_instance_ai_settings_v1(by_id[selected],key_prefix="tradingdesk")
+    else:
+        instance = by_id[selected]
+        try:
+            pending = timing.call('Ordrelås', pending_order, account_id=str(instance.account_id),
+                                  uic=int(instance.uic), asset_type=str(instance.asset_type))
+        except Exception:
+            st.warning('Ordrelåsstatus er utilgjengelig.')
+        else:
+            if pending:
+                st.warning(f"Uavklart ordrelås: {pending.get('state') or 'UNKNOWN'}. "
+                           'Åpne administrasjon for ordrekontroll.')
+    timing.record(st.session_state, 'AutoManager · V3-instans', Administrasjon=int(show_controls))
 
 def render_tradingdesk_automanage_panel_v2(context:TradingDeskV2Context,*,auto_refresh:bool=True)->tuple|None:
     render_tradingdesk_responsive_runtime_v1(); render_tradingdesk_navigation_sync_v1()
     @st.fragment(run_every="10s" if auto_refresh else None)
     def _automanager_fragment_v2():
-        observations = render_tradingdesk_automanager_simple_v1(context)
+        timing = UiLatency()
+        with timing.phase('Konto, posisjoner og motorpaneler'):
+            observations = render_tradingdesk_automanager_simple_v1(context)
         selected_account = st.session_state.get(f"td-active-account:{context.market_id}")
-        render_close_position_control_v1(context, observations=observations, account_id=selected_account)
-        render_tradingdesk_chart_trade_controls_v1(context, observations=observations, account_id=selected_account)
-        render_tradingdesk_pilot_status_panel_v1(context, observations=observations, account_id=selected_account)
+        with timing.phase('Lukkekontroll'):
+            render_close_position_control_v1(context, observations=observations, account_id=selected_account)
+        with timing.phase('Kjøp/salg i grafen'):
+            render_tradingdesk_chart_trade_controls_v1(context, observations=observations, account_id=selected_account)
+        with timing.phase('Pilotstatus'):
+            render_tradingdesk_pilot_status_panel_v1(context, observations=observations, account_id=selected_account)
+        timing.record(st.session_state, 'AutoManager · handelskontroller', Posisjoner=len(observations or ()))
         return observations
     observations=_automanager_fragment_v2(); _render_v3_controls_for_market_v1(context); return observations
 
