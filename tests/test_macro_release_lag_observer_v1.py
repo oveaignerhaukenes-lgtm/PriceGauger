@@ -7,7 +7,7 @@ import pytest
 from database import connect
 from live_sim_hyper_quotes_v1 import HyperQuoteRecorder
 from macro_release_lag_observer_v1 import (
-    HORIZONS, POST_SECONDS, market_group, paper_followthrough, release_in_capture_window,
+    HORIZONS, POST_SECONDS, REPORT_HORIZONS, market_group, paper_followthrough, release_in_capture_window,
     releases, study_release,
 )
 
@@ -104,6 +104,18 @@ def test_hour_checkpoint_uses_a_fresh_quote_after_the_target_or_reports_missing(
     assert item["returns_bps"][900] == 20
     assert item["returns_bps"][1800] is None
     assert item["returns_bps"][3600] == 30
+
+
+def test_report_checkpoints_include_three_minutes_and_keep_missing_values():
+    item = study_release([
+        row("DXY", 14, -1, 100),
+        row("DXY", 14, 10, 100.1),
+        row("DXY", 14, 181, 100.2),
+    ], event=EVENT)["markets"][0]
+    assert REPORT_HORIZONS == (10, 30, 60, 120, 180, 300, 600, 900, 1800, 2700, 3600)
+    assert item["returns_bps"][10] == 10
+    assert item["returns_bps"][120] is None
+    assert item["returns_bps"][180] == 20
 
 
 def test_gold_precedes_tech_and_no_cross_uic_mix():

@@ -4,6 +4,8 @@
 
 ## 2026-12-06 · Makroslipp, én times PAPER-observasjon
 
+- Rapporttabellen viser 10/30 sekunder og 1/2/3/5/10/15/30/45/60 minutter etter publisering. JSON beholder også de tidligere målepunktene.
+
 - `macro_release_lag_observer_v1.py` måler ekte mottatte bid/ask-kurser gjennom +60 minutter ved et avgrenset sett manuelt verifiserte slipp, inkludert Fed-beslutningen og pressekonferansen 9. desember samt CPI 10. desember. DXY kan observeres fra eksisterende fersk Saxo-strøm; ingen ekstra Saxo-kall. Manglende målepunkter står tomme. Gjenbruker eksisterende kvotetabell; ingen DB-reset. Verifiser faktisk dekning etter første slipp. Rentekilde, automatisert kalenderkobling, sannsynligheter og treveis PAPER-handel gjenstår.
 
 ## 2026-12-06 · V3-first usability and performance
