@@ -12,6 +12,7 @@
 
 ## 2026-12-06 · TradingDesk handelskart
 
+- Price chart, Handelskart and timing diagnostics start before optional analysis/Companion and AutoManager. Both heavy workspaces load on demand. Opening them preserves their existing controls and refresh settings, and measures their server phases separately.
 - `tradingdesk_v3_trade_charts_v1.py` owns on-demand V3 instance charts under the TradingDesk live chart, scoped to the selected canonical instrument. Instance controls retain AI Manager settings. The main chart uses manual Saxo markers, comparison series from the selected instruments, and browser-local trend lines. Handelskart refreshes independently on demand. Trade history is instance-scoped and can include previous strategies on that instance.
 
 ## 2026-12-04 · Non-destructive V3 consolidation

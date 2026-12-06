@@ -1,3 +1,4 @@
+import ast
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,3 +49,24 @@ def test_main_chart_uses_manual_markers_and_places_trade_charts_below_live_chart
     assert 'load_lightweight_trade_markers_v1(market, manual_only=True)' in page
     mount = page.rsplit('with chart_column:', 1)[1]
     assert mount.index('_render_live_chart()') < mount.index('render_tradingdesk_trade_charts_v1(')
+
+
+def test_heavy_workspaces_are_opt_in_after_the_chart_and_trade_cards():
+    page = Path('pages/0_TradingDesk.py').read_text(encoding='utf-8')
+    tree = ast.parse(page)
+    chart = next(node for node in tree.body if isinstance(node, ast.With)
+                 and ast.unparse(node.items[0].context_expr) == 'chart_column')
+    steps = [ast.unparse(node) for node in chart.body]
+    assert steps.index('_render_live_chart()') < steps.index('_refresh_live_chart_data()')
+    assert steps.index('render_tradingdesk_trade_charts_v1(baseline_contexts.get(market))') < next(
+        i for i, step in enumerate(steps) if 'tradingdesk:show-analysis' in step
+    )
+    for render_call, toggle_key in [
+        ('(_render_v2_analysis)()', 'tradingdesk:show-analysis'),
+        ('_render_automanager_workspace()', 'tradingdesk:show-automanager'),
+    ]:
+        gated, = (node for node in chart.body if render_call in ast.unparse(node))
+        assert isinstance(gated, ast.If)
+        assert isinstance(gated.test, ast.Call)
+        assert ast.unparse(gated.test.func) == 'st.toggle'
+        assert next(ast.literal_eval(arg.value) for arg in gated.test.keywords if arg.arg == 'key') == toggle_key
