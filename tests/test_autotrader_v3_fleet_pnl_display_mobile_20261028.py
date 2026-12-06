@@ -111,6 +111,10 @@ def test_pnl_loads_only_on_request_and_discards_old_scope(monkeypatch):
     ]
     assert 'Saxo-oppslag tok' in app.caption[0].value
     assert any('P/L utilgjengelig' in item.value for item in app.markdown)
+    phases, workload = app.session_state['pg:ui-latency-v1']['V3 · hent åpen P/L'][0]
+    assert phases['Saxo-kontoer'][1] == 1
+    assert phases['Saxo-posisjoner'][1] == 2
+    assert workload == {'Instanser': 2, 'Utilgjengelige': 1}
 
     app.run()
     client.assert_called_once_with()

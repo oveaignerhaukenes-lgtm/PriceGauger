@@ -13,6 +13,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
                                  asset_type='CfdOnIndex', market_name='Index', instrument_id=1)
                  for key in ('one', 'two')]
     ui = Mock()
+    ui.session_state = {}
     ui.toggle.side_effect = lambda _, key: key == f'fleet:manage:{open_instance}'
     ui.columns.return_value = [Mock() for _ in range(4)]
     ui.container.side_effect = lambda **_: nullcontext()
@@ -28,6 +29,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
         'bootstrap_v3_instances_from_enrollments_v1': lambda: instances,
         'configured_live_pilot_client_v3': broker,
         'render_v3_fleet_pnl_v1': Mock(),
+        'render_ui_latency_v1': Mock(),
         'load_autotrader_config_v3': lambda _: config,
         'load_execution_policy_v3': lambda _: None,
         'authority_state_v3': lambda _: SimpleNamespace(live_armed=False, sim_armed=False),
@@ -44,6 +46,12 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
 
     fleet.render_v3_fleet_management_v1()
     broker.assert_not_called()
+    history = ui.session_state['pg:ui-latency-v1']
+    phases, workload = next(iter(history.values()))[0]
+    assert workload == {'Instanser': 2, 'Åpne_paneler': int(open_instance is not None)}
+    assert phases['Ordrediagnostikk'][1] == 2
+    assert phases['Ordrelåser'][1] == 2 - workload['Åpne_paneler']
+    assert 'Saxo-posisjoner' not in phases
 
     if open_instance is None:
         controls.assert_not_called()

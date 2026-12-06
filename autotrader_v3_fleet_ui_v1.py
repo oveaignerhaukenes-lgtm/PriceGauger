@@ -21,14 +21,15 @@ from autotrader_v3_fleet_pnl_display_v1 import (
 )
 from autotrader_v3_fleet_status_v1 import load_v3_fleet_status_v1
 from time_display_v2 import oslo_label
+from ui_latency_v1 import UiLatency, render_ui_latency_v1
 
 
-def _load_fleet_pnl(instances):
+def _load_fleet_pnl(instances, timing):
     try:
-        broker = configured_live_pilot_client_v3()
+        broker = timing.call('Saxo-klient', configured_live_pilot_client_v3)
         if broker is None:
             return (), 'Saxo P/L er utilgjengelig.'
-        accounts = tuple(broker.accounts())
+        accounts = tuple(timing.call('Saxo-kontoer', broker.accounts))
     except Exception:
         return (), 'Kontolisten fra Saxo kunne ikke leses.'
     names = {str(row.get('AccountId') or '').strip():
@@ -38,7 +39,8 @@ def _load_fleet_pnl(instances):
     for account_id, uic, asset_type, market_name in instances:
         label = f'{names.get(account_id) or account_id} · {market_name}'
         try:
-            positions = broker.net_positions_exact(account_id=account_id, uic=uic, asset_type=asset_type)
+            positions = timing.call('Saxo-posisjoner', broker.net_positions_exact,
+                                    account_id=account_id, uic=uic, asset_type=asset_type)
             pnl = broker_open_pnl_for_fleet_v1(
                 net_position_rows=positions,
                 account_currency=account_currency_v1(accounts, account_id),
@@ -62,9 +64,12 @@ def render_v3_fleet_pnl_v1(instances):
     st.subheader('Åpen P/L fra Saxo')
     if st.button('Hent åpen P/L', key='fleet:open-pnl-fetch'):
         started = perf_counter()
-        rows, error = _load_fleet_pnl(scopes)
+        timing = UiLatency()
+        rows, error = _load_fleet_pnl(scopes, timing)
         snapshot = (scopes, rows, error, datetime.now(timezone.utc), perf_counter() - started)
         st.session_state[snapshot_key] = snapshot
+        timing.record(st.session_state, 'V3 · hent åpen P/L', Instanser=len(scopes),
+                      Utilgjengelige=len(scopes) - sum(pnl is not None for _, pnl in rows))
     if snapshot is None:
         return
 
@@ -87,20 +92,25 @@ def render_v3_fleet_pnl_v1(instances):
 
 
 def render_v3_fleet_management_v1():
-    instances=bootstrap_v3_instances_from_enrollments_v1()
+    timing = UiLatency()
+    instances = timing.call('Instansregister', bootstrap_v3_instances_from_enrollments_v1)
     if not instances: st.info('Ingen V3-instanser finnes ennå.'); return
-    runtime, counts = load_v3_fleet_status_v1(item.instance_id for item in instances)
+    runtime, counts = timing.call('Workerstatus og handler', load_v3_fleet_status_v1,
+                                  (item.instance_id for item in instances))
     rows = []
     for item in instances:
-        config=load_autotrader_config_v3(item.instance_id); policy=load_execution_policy_v3(item.instance_id); auth=authority_state_v3(item.instance_id)
+        config = timing.call('Konfigurasjon, rammer og fullmakter', load_autotrader_config_v3, item.instance_id)
+        policy = timing.call('Konfigurasjon, rammer og fullmakter', load_execution_policy_v3, item.instance_id)
+        auth = timing.call('Konfigurasjon, rammer og fullmakter', authority_state_v3, item.instance_id)
         status, detail = runtime[item.instance_id]
         rows.append((item,config,policy,auth,status,detail,counts[item.instance_id]))
-    gate_lights=load_v3_stop_go_lights_v1(tuple(
+    gate_lights=timing.call('Filterstatus', load_v3_stop_go_lights_v1, tuple(
         (r[0].instance_id,r[1].strategy_key,r[3].live_armed) for r in rows))
     st.caption('Handler 24t inkluderer eventuelle tidligere strategier.')
     st.caption('🟢 KJØR / 🔴 STOPP: innganger tillatt/pauset. ⚪ AV/UKJENT: inaktiv/uavklart.')
     total_count = '—' if any(count is None for count in counts.values()) else sum(counts.values())
     m=st.columns(4); m[0].metric('Instanser',len(rows)); m[1].metric('LIVE',sum(r[3].live_armed for r in rows)); m[2].metric('SIM',sum(r[3].sim_armed for r in rows)); m[3].metric('Handler 24t',total_count)
+    open_controls = 0
     for item,config,policy,auth,status,detail,count in rows:
         with st.container(border=True):
             active_label=strategy_display_label_v3(config.strategy_key,config.timeframe,config.regime_timeframe)
@@ -119,25 +129,32 @@ def render_v3_fleet_management_v1():
                 st.caption(f'V3 {item.instance_id[:8]} · konto {item.account_id} · UIC {item.uic} · {item.asset_type} · instrument {item.instrument_id}')
             cap=f'{policy.max_notional_nok:,.0f} NOK' if policy else 'ikke satt'; st.caption(f'{status} · {detail} · modifikatorer {", ".join(config.modifiers) or "ingen"} · ramme {cap}')
             try:
-                d=load_execution_diagnostic_v1(account_id=item.account_id,uic=int(item.uic),asset_type=item.asset_type,owner_key=item.instance_id,engine_id='V3')
+                d=timing.call('Ordrediagnostikk', load_execution_diagnostic_v1,
+                              account_id=item.account_id,uic=int(item.uic),asset_type=item.asset_type,
+                              owner_key=item.instance_id,engine_id='V3')
                 if d.request_state: st.caption(f'Execution: {d.request_state} · {d.request_detail or ""}')
             except Exception: pass
             if st.toggle('Administrer instansen', key=f'fleet:manage:{item.instance_id}'):
-                render_v3_instance_controls_v1(item, key_prefix='fleet')
-                render_v3_instance_ai_settings_v1(item,key_prefix='fleet')
+                open_controls += 1
+                with timing.phase('Åpne administrasjonspaneler'):
+                    render_v3_instance_controls_v1(item, key_prefix='fleet')
+                    render_v3_instance_ai_settings_v1(item,key_prefix='fleet')
             else:
                 # The administration panel shows this same exact-scope guard
                 # when open. Keep the warning visible without loading the panel.
                 try:
-                    pending = pending_order(account_id=item.account_id, uic=int(item.uic),
-                                            asset_type=item.asset_type)
+                    pending = timing.call('Ordrelåser', pending_order, account_id=item.account_id,
+                                          uic=int(item.uic), asset_type=item.asset_type)
                 except Exception:
                     st.warning('Ordrelåsstatus er utilgjengelig.')
                 else:
                     if pending:
                         st.warning(f"Uavklart ordrelås: {pending.get('state') or 'UNKNOWN'}. "
                                    'Åpne administrasjon for ordrekontroll.')
+    timing.record(st.session_state, 'V3 · administrasjon' if open_controls else 'V3 · oversikt',
+                  Instanser=len(instances), Åpne_paneler=open_controls)
     render_v3_fleet_pnl_v1(instances)
+    render_ui_latency_v1(key='v3')
 
 def render_autotrader_v3_fleet_preview(rows):
     st.subheader('AutoTrader v3 · Fleet')

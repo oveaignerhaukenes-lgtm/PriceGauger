@@ -41,6 +41,7 @@ from tradingdesk_automanage_panel_v2 import (
 from tradingdesk_ui.charts.lightweight.adapters import load_lightweight_trade_markers_v1
 from tradingdesk_v3_trade_charts_v1 import render_tradingdesk_trade_charts_v1
 from tradingdesk_chart_comparison_v1 import align_comparison_bars_v1
+from ui_latency_v1 import UiLatency, render_ui_latency_v1
 from tradingdesk_ui.charts.lightweight.direct_contract import (
     build_lightweight_direct_live_payload_v1,
     build_lightweight_forming_delta_v1,
@@ -118,12 +119,14 @@ with header_right:
 
 store = RealtimeMarketDataStore()
 forming_store = FormingCandleStore()
+workspace_timing = UiLatency()
 try:
-    baseline_contexts = load_trading_desk_contexts_v2()
+    baseline_contexts = workspace_timing.call('Last arbeidsområder', load_trading_desk_contexts_v2)
 except Exception as exc:
     st.warning(f"TradingDesk kunne ikke lese v2-workspaces: {exc}")
     st.caption("Legacy analyse/forecast brukes ikke som skjult fallback etter v2-cutover.")
     st.stop()
+workspace_timing.record(st.session_state, 'TradingDesk · arbeidsområder', Markeder=len(baseline_contexts))
 
 all_markets = tuple(sorted(baseline_contexts))
 hidden_markets = hidden_tradingdesk_markets_v2(all_markets)
@@ -633,14 +636,17 @@ def _load_standalone_chart_payload():
 def _render_live_chart(*, refresh_only: bool = False) -> None:
     # Keep this integration identical to pages/0_Live_Chart.py. In particular,
     # the visible chart stays outside the fragment and is never remounted on ticks.
+    timing = UiLatency()
     st.session_state[_FRAGMENT_REFRESH_FLAG] = bool(refresh_only)
-    payload, closed, forming = _load_standalone_chart_payload()
+    with timing.phase('Data og grafinnhold'):
+        payload, closed, forming = _load_standalone_chart_payload()
     if payload is None:
         if not refresh_only:
             st.info("Live chart venter på eksplisitt aktiv v2-instrumentidentitet.")
         return
     chart_key = f"standalone-live-chart-v1:{market}:{timeframe}"
-    render_lightweight_simple_live_v2(payload, key=chart_key, refresh_only=refresh_only)
+    with timing.phase('Klargjør grafkomponent'):
+        render_lightweight_simple_live_v2(payload, key=chart_key, refresh_only=refresh_only)
     if refresh_only:
         # Markers are loaded on every 1s fragment tick (adapter TTL: 3s).
         # Surface ingestion status rather than silently presenting old arrows.
@@ -681,6 +687,9 @@ def _render_live_chart(*, refresh_only: bool = False) -> None:
             "Live Chart-baseline: canonical closed bars + live forming. "
             "Manuelle Saxo-handler kan vises her. AutoTrader-handler ligger under Handelskart."
         )
+    variant = 'første graf' if not refresh_only else ('candle' if payload.get('delta_only') else 'hel oppdatering')
+    timing.record(st.session_state, f'TradingDesk · {variant}',
+                  Prisstolper=len(closed), Sammenligninger=len(overlays), Indikatorer=len(indicator_names))
 
 
 @st.fragment(run_every="1000ms")
@@ -751,3 +760,4 @@ with chart_column:
             render_tradingdesk_automanage_pnl_chart_v2(
                 baseline_context, auto_refresh=False, include_sim_lab=False,
             )
+    render_ui_latency_v1(key='tradingdesk')
