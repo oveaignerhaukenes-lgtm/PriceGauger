@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `dd742571cb1611f666a473db814b3429423e3f27`
+Latest tracked main commit: `e9632945337690b02421f6251a66800f3993ffff`
 
 ## Recent main commits
 
+- 2026-12-06 [`e963294533`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/e9632945337690b02421f6251a66800f3993ffff) — Keep V3 administration clicks inside the selected instance (#920)
 - 2026-12-06 [`dd742571cb`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dd742571cb1611f666a473db814b3429423e3f27) — V3-opprydding og TradingDesk-handelskart (#918)
 - 2026-12-04 [`c2e28c5439`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/c2e28c54394e57b4755e595cffd06613413eca3d) — Impulse Exit: release on verified BBO recovery (#915)
 - 2026-12-04 [`32ca153aec`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/32ca153aecabe95ed6adf204c6a38f8db0a6faa3) — V3: kompakt kontrollpanel uten gamle forsøkssnarveier (#914)
@@ -46,6 +47,5 @@ Latest tracked main commit: `dd742571cb1611f666a473db814b3429423e3f27`
 - 2026-11-19 [`458938d6f3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/458938d6f309e69e8cf8219943087f8745ec8fa3) — Fix canonical timestamp parsing in regime PAPER trial
 - 2026-11-19 [`ed6a20f975`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/ed6a20f97511672a25fda0fafda1705a50ff3cfa) — Merge pull request #871 from oveaignerhaukenes-lgtm/research/v3-regime-profit-protection-paper-20261119
 - 2026-11-19 [`204f1bed81`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/204f1bed818a44617964ea5514b862c6a7b1aca8) — Limit exit protection PAPER analysis to selected trading day
-- 2026-11-19 [`956fda21f3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/956fda21f313a220822fe1e71ca35a5a0dc57b7f) — Add read-only, cost-aware regime profit-protection PAPER tests
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
