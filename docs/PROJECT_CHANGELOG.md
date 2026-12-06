@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `dd56c9c6259954daf92a6fde5e12e3c7df15f6c4`
+Latest tracked main commit: `1d3e996e2b98502fdc8d90c40f0c8a0663c43187`
 
 ## Recent main commits
 
+- 2026-12-06 [`1d3e996e2b`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/1d3e996e2b98502fdc8d90c40f0c8a0663c43187) — TradingDesk: start med instrumentregisteret og last analyse separat (#926)
 - 2026-12-06 [`dd56c9c625`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dd56c9c6259954daf92a6fde5e12e3c7df15f6c4) — Resolve the pilot cohort chain in a single indexed query (#925)
 - 2026-12-06 [`baa3f7f2dc`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/baa3f7f2dc3ba73f627cf1c033fc0bf1d778621c) — Defer Pilotstatus and avoid repeated chart sync reads (#924)
 - 2026-12-06 [`fed3e04383`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/fed3e0438327b00a24b332c13cdc67ca9df8043f) — Isolate TradingDesk V3 settings and time order controls (#923)
@@ -46,6 +47,5 @@ Latest tracked main commit: `dd56c9c6259954daf92a6fde5e12e3c7df15f6c4`
 - 2026-11-21 [`656086ced5`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/656086ced5c6928731a50206fcb390e0fcd5dff2) — Allow 10s Impulse Catcher entry signal age before Saxo POST (#879)
 - 2026-11-20 [`0f5a35f7c9`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/0f5a35f7c962895ad5a7d05d6959e515a9449757) — Recognize Saxo Micro 2Y, 10Y and 30Y yield futures in manual probe (#876)
 - 2026-11-20 [`88b6b4d8e6`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/88b6b4d8e68bd67aa9993d0dc6e58c6e2cd3d8c1) — Fix Tech100 synthesis research page navigation (#875)
-- 2026-11-20 [`4aa8684010`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/4aa86840105246c3aa96f58486b89a3f37742bfd) — Add read-only Tech100 synthesis and Saxo Treasury source probe (#874)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
