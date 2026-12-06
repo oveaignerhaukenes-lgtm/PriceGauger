@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `fe1f1af2e6552bd19be3137be6397b4bf44ecf17`
+Latest tracked main commit: `12c31783b2eee96f006383608bde4587f949d17c`
 
 ## Recent main commits
 
+- 2026-12-06 [`12c31783b2`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/12c31783b2eee96f006383608bde4587f949d17c) — AutoManager: last historikk ved behov og gjenbruk kontooppslag lokalt (#922)
 - 2026-12-06 [`fe1f1af2e6`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/fe1f1af2e6552bd19be3137be6397b4bf44ecf17) — TradingDesk: last analyse og AutoManager ved behov (#921)
 - 2026-12-06 [`e963294533`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/e9632945337690b02421f6251a66800f3993ffff) — Keep V3 administration clicks inside the selected instance (#920)
 - 2026-12-06 [`dd742571cb`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/dd742571cb1611f666a473db814b3429423e3f27) — V3-opprydding og TradingDesk-handelskart (#918)
@@ -46,6 +47,5 @@ Latest tracked main commit: `fe1f1af2e6552bd19be3137be6397b4bf44ecf17`
 - 2026-11-19 [`5550dce61e`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/5550dce61e8dca93e294bcc17bd93c6076eda310) — fix(v3): audit-recover legacy Saxo 429 order locks (#873)
 - 2026-11-19 [`4eb99e2b76`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/4eb99e2b7675d54f422d2ecf54c98fb231309bb2) — Merge pull request #872 from oveaignerhaukenes-lgtm/fix/v3-profit-paper-canonical-timestamp-20261119
 - 2026-11-19 [`458938d6f3`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/458938d6f309e69e8cf8219943087f8745ec8fa3) — Fix canonical timestamp parsing in regime PAPER trial
-- 2026-11-19 [`ed6a20f975`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/ed6a20f97511672a25fda0fafda1705a50ff3cfa) — Merge pull request #871 from oveaignerhaukenes-lgtm/research/v3-regime-profit-protection-paper-20261119
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
