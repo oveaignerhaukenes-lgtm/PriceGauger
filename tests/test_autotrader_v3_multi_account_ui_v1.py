@@ -32,8 +32,12 @@ class _FakeStreamlit:
         self.session_state.locked.add(key)
         return self.session_state[key]
 
-    def popover(self, _label):
-        return nullcontext()
+    def popover(self, _label, *, key, on_change):
+        assert key
+        assert on_change == 'rerun'
+        panel = nullcontext()
+        panel.open = True
+        return panel
 
     def expander(self, _label, **_kwargs):
         return nullcontext()

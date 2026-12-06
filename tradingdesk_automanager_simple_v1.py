@@ -433,7 +433,8 @@ def render_tradingdesk_automanager_simple_v1(
                                    if item.execution_mode == EXECUTION_MODE_LIVE and item.enabled)
         # Old pg_v2 enrollments cannot determine whether a V3 account is free.
         # The canonical enabled V3 registry and exact execution ownership do.
-        registered_instances=timing.call('V3-register', load_v3_instances_v1)
+        with timing.phase('V3-register'):
+            registered_instances = load_v3_instances_v1()
         # One read-only ownership SELECT per page render (not one DDL + SELECT
         # per Saxo account). Failure blocks the whole panel, not free fallback.
         with connect() as db:
