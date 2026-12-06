@@ -430,7 +430,8 @@ def _render_v2_analysis(*, include_companion: bool = True) -> None:
         st.warning(f"V2 analysis health: {context.health.status} · {context.health.detail}")
 
     if include_companion:
-        timing.call('Companion', render_companion_panel_v2, view)
+        with timing.phase('Companion'):
+            render_companion_panel_v2(view)
     timing.record(st.session_state, 'TradingDesk · analyse')
 
 
