@@ -20,6 +20,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
     controls = Mock()
     guards = Mock(return_value={'state': 'UNKNOWN'})
     config = SimpleNamespace(strategy_key='s', timeframe='1m', regime_timeframe='5m', modifiers=())
+    status = {item.instance_id: ('RUNNING', '') for item in instances}
     readings = {
         'st': ui,
         'bootstrap_v3_instances_from_enrollments_v1': lambda: instances,
@@ -33,8 +34,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
         'render_v3_instance_inspection_v1': Mock(),
         'pending_order': guards,
         'strategy_display_label_v3': lambda *_: 'Strategy',
-        '_runtime': lambda _: ('RUNNING', '', None),
-        '_event_count': lambda _: 0,
+        'load_v3_fleet_status_v1': lambda _: (status, dict.fromkeys(status, 0)),
     }
     for name, value in readings.items():
         monkeypatch.setattr(fleet, name, value)

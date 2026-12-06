@@ -16,25 +16,12 @@ from autotrader_v3_fleet_pnl_display_v1 import (
     account_currency_v1,broker_open_pnl_for_fleet_v1,
     render_stable_fleet_pnl_html_v1,
 )
-from database import connect
-
-
-def _runtime(instance_id):
-    try:
-        with connect() as db: row=db.execute('SELECT status,detail,updated_at FROM autotrader_v3_live_runtime_state WHERE trader_id=?',(instance_id,)).fetchone()
-        if row is None:return ('NO HEARTBEAT','',None)
-        g=lambda k,n:row[k] if isinstance(row,dict) else row[n]; return str(g('status',0)),str(g('detail',1) or ''),g('updated_at',2)
-    except Exception as exc:return ('UNKNOWN',str(exc),None)
-
-def _event_count(instance_id):
-    try:
-        with connect() as db: row=db.execute("SELECT count(*) AS n FROM autotrader_v3_execution_events WHERE instance_id=? AND executed_at>=now()-INTERVAL '24 hours'",(instance_id,)).fetchone()
-        return int(row['n'] if isinstance(row,dict) else row[0])
-    except Exception:return 0
+from autotrader_v3_fleet_status_v1 import load_v3_fleet_status_v1
 
 def render_v3_fleet_management_v1():
     instances=bootstrap_v3_instances_from_enrollments_v1()
     if not instances: st.info('Ingen V3-instanser finnes ennå.'); return
+    runtime, counts = load_v3_fleet_status_v1(item.instance_id for item in instances)
     broker=configured_live_pilot_client_v3(); rows=[]; account_names={}; broker_accounts=()
     if broker:
         try:
@@ -45,7 +32,8 @@ def render_v3_fleet_management_v1():
                     if aid:account_names[aid]=str(row.get('AccountName') or row.get('DisplayName') or '').strip()
         except Exception: pass
     for item in instances:
-        config=load_autotrader_config_v3(item.instance_id); policy=load_execution_policy_v3(item.instance_id); auth=authority_state_v3(item.instance_id); status,detail,updated=_runtime(item.instance_id)
+        config=load_autotrader_config_v3(item.instance_id); policy=load_execution_policy_v3(item.instance_id); auth=authority_state_v3(item.instance_id)
+        status, detail = runtime[item.instance_id]
         try:
             if broker is None:
                 pnl=None
@@ -62,18 +50,19 @@ def render_v3_fleet_management_v1():
                         broker_accounts,item.account_id))
         except Exception:
             pnl=None
-        rows.append((item,config,policy,auth,status,detail,updated,pnl,_event_count(item.instance_id)))
+        rows.append((item,config,policy,auth,status,detail,pnl,counts[item.instance_id]))
     gate_lights=load_v3_stop_go_lights_v1(tuple(
         (r[0].instance_id,r[1].strategy_key,r[3].live_armed) for r in rows))
     st.caption('Handler 24t inkluderer eventuelle tidligere strategier.')
     st.caption('🟢 KJØR / 🔴 STOPP: innganger tillatt/pauset. ⚪ AV/UKJENT: inaktiv/uavklart.')
-    m=st.columns(4); m[0].metric('Instanser',len(rows)); m[1].metric('LIVE',sum(r[3].live_armed for r in rows)); m[2].metric('SIM',sum(r[3].sim_armed for r in rows)); m[3].metric('Handler 24t',sum(r[8] for r in rows))
+    total_count = '—' if any(count is None for count in counts.values()) else sum(counts.values())
+    m=st.columns(4); m[0].metric('Instanser',len(rows)); m[1].metric('LIVE',sum(r[3].live_armed for r in rows)); m[2].metric('SIM',sum(r[3].sim_armed for r in rows)); m[3].metric('Handler 24t',total_count)
     comparable=[
         {'label':f'{account_names.get(r[0].account_id) or r[0].account_id} · {r[0].market_name}',
-         'amount':r[7].amount,'currency':r[7].currency}
-        for r in rows if r[7] is not None and r[7].unit_verified
+         'amount':r[6].amount,'currency':r[6].currency}
+        for r in rows if r[6] is not None and r[6].unit_verified
     ]
-    unverified=sum(r[7] is not None and not r[7].unit_verified for r in rows)
+    unverified=sum(r[6] is not None and not r[6].unit_verified for r in rows)
     st.markdown('**Åpen P/L per konto og instrument · beløp, ikke prosent**')
     if comparable:
         # Static DOM instead of st.bar_chart/Vega canvas; stable while
@@ -86,7 +75,7 @@ def render_v3_fleet_management_v1():
     if unverified:
         st.caption(f'{unverified} instans(er) har P/L med uavklart enhet '
                    'og er utelatt fra beløpsdiagrammet; kontokortet viser råverdien.')
-    for item,config,policy,auth,status,detail,updated,pnl,count in rows:
+    for item,config,policy,auth,status,detail,pnl,count in rows:
         with st.container(border=True):
             account_name=account_names.get(item.account_id,''); account_title=account_name or item.account_id
             active_label=strategy_display_label_v3(config.strategy_key,config.timeframe,config.regime_timeframe)
@@ -99,7 +88,7 @@ def render_v3_fleet_management_v1():
             c[1].metric('LIVE','ON' if auth.live_armed else 'OFF')
             c[2].metric('Åpen P/L','—' if pnl is None
                         else f'{pnl.amount:+.2f} {pnl.unit_label}')
-            c[3].metric('Handler 24t',count)
+            c[3].metric('Handler 24t','—' if count is None else count)
             light=gate_lights[item.instance_id]
             st.markdown(f'**Strategi:** {light.symbol} {active_label} · **{light.label}**')
             st.caption(light.detail)

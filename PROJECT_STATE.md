@@ -5,6 +5,7 @@
 ## 2026-12-06 · V3-first usability and performance
 
 - Sidebar prioritizes AutoTrader V3, Markedsfilter and Markedsmodeller. V3 Fleet loads shared administration only for opened instances. The closed cards still check the exact account/UIC/asset-type order guard. See [`docs/V3_UI_PERFORMANCE_REVIEW.md`](docs/V3_UI_PERFORMANCE_REVIEW.md) for retained legacy dependencies, measurable hypotheses and the separate TradingDesk track.
+- `autotrader_v3_fleet_status_v1.py` batches worker heartbeats and 24-hour execution counts across visible instances, with independent read failures and unknown counts shown as unavailable. This replaces two queries per instance with two queries per fleet render. Saxo P/L, order diagnostics, config and authority retain their existing paths. Verify authenticated click latency separately.
 
 ## 2026-12-04 · Non-destructive V3 consolidation
 
