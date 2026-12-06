@@ -7,17 +7,17 @@ from typing import Any
 PAGE_GROUPS: dict[str, tuple[dict[str, Any], ...]] = {
     "": (
         {"page": "pages/0_Oversikt.py", "title": "Oversikt", "icon": "📡", "default": True},
-        {"page": "pages/0_TradingDesk.py", "title": "TradingDesk", "icon": "📊", "url_path": "TradingDesk"},
-        {"page": "pages/0_Live_Chart.py", "title": "Live Chart", "icon": "📈", "url_path": "Live_Chart"},
         {"page": "pages/0_AutoTrader_V3.py", "title": "AutoTrader V3", "icon": "🤖", "url_path": "AutoTrader_V3"},
         {"page": "pages/0_Markedsfilter.py", "title": "Markedsfilter", "icon": "🚦", "url_path": "Markedsfilter"},
+        {"page": "pages/0_Markedsmodeller.py", "title": "Markedsmodeller", "icon": "🎼", "url_path": "Markedsmodeller"},
         {"page": "pages/0_IC14_Control.py", "title": "Signal Studio", "icon": "🎛️", "url_path": "Signal_Studio"},
-        {"page": "pages/0_Autodesk.py", "title": "Autodesk", "icon": "🧠", "url_path": "Autodesk"},
         {"page": "pages/0_Live_Sim_Lab.py", "title": "Live-Sim Lab", "icon": "🧬", "url_path": "Live_Sim_Lab"},
+        {"page": "pages/0_TradingDesk.py", "title": "TradingDesk", "icon": "📊", "url_path": "TradingDesk"},
+        {"page": "pages/0_Live_Chart.py", "title": "Live Chart", "icon": "📈", "url_path": "Live_Chart"},
+        {"page": "pages/0_Autodesk.py", "title": "Autodesk", "icon": "🧠", "url_path": "Autodesk"},
     ),
     "Analyse": (
         {"page": "pages/0_Markedsrytme.py", "title": "Markedsrytme", "icon": "〰️", "url_path": "Markedsrytme"},
-        {"page": "pages/0_Markedsmodeller.py", "title": "Markedsmodeller", "icon": "🎼", "url_path": "Markedsmodeller"},
         {"page": "pages/0_Kontostatistikk.py", "title": "Kontostatistikk", "icon": "💰", "url_path": "Kontostatistikk"},
         {"page": "pages/0_Konto_Laering.py", "title": "Konto-læring", "icon": "🧠", "url_path": "Konto_Laering"},
         {"page": "pages/0_AutoTrader_Observer.py", "title": "AutoTrader-observatør", "icon": "🩺", "url_path": "AutoTrader_Observer"},

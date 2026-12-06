@@ -2,6 +2,10 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-06 · V3-first usability and performance
+
+- Sidebar prioritizes AutoTrader V3, Markedsfilter and Markedsmodeller. V3 Fleet loads shared administration only for opened instances. The closed cards still check the exact account/UIC/asset-type order guard. See [`docs/V3_UI_PERFORMANCE_REVIEW.md`](docs/V3_UI_PERFORMANCE_REVIEW.md) for retained legacy dependencies, measurable hypotheses and the separate TradingDesk track.
+
 ## 2026-12-04 · Non-destructive V3 consolidation
 
 - User intends to download a local database copy and start fresh; database/volume/retention changes excluded from this round. Last measured volume 18.99/20 GB, urgent backup and capacity review. Do not reset active account/order truth, change LIVE config or remove evidence. All five PG services confirmed SUCCESS on 1bb80282 before cleanup.

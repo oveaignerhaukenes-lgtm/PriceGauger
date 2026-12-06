@@ -9,6 +9,7 @@ from autotrader_v3_instance_controls_ui_v1 import render_v3_instance_controls_v1
 from autotrader_v3_instance_inspection_v1 import render_v3_instance_inspection_v1
 from autotrader_v3_instance_registry_v1 import bootstrap_v3_instances_from_enrollments_v1
 from autotrader_v3_live_saxo_v1 import configured_live_pilot_client_v3
+from autotrader_v3_order_guard_v1 import pending_order
 from autotrader_v3_registry_v1 import strategy_display_label_v3
 from autotrader_v3_stop_go_status_v1 import load_v3_stop_go_lights_v1
 from autotrader_v3_fleet_pnl_display_v1 import (
@@ -111,7 +112,20 @@ def render_v3_fleet_management_v1():
             except Exception: pass
             # Always available under each instance, but no DB/chart load until toggled.
             render_v3_instance_inspection_v1(item,key_prefix='fleet')
-            with st.expander('Administrer instansen',expanded=False): render_v3_instance_controls_v1(item,key_prefix='fleet')
+            if st.toggle('Administrer instansen', key=f'fleet:manage:{item.instance_id}'):
+                render_v3_instance_controls_v1(item, key_prefix='fleet')
+            else:
+                # The administration panel shows this same exact-scope guard
+                # when open. Keep the warning visible without loading the panel.
+                try:
+                    pending = pending_order(account_id=item.account_id, uic=int(item.uic),
+                                            asset_type=item.asset_type)
+                except Exception:
+                    st.warning('Ordrelåsstatus er utilgjengelig.')
+                else:
+                    if pending:
+                        st.warning(f"Uavklart ordrelås: {pending.get('state') or 'UNKNOWN'}. "
+                                   'Åpne administrasjon for ordrekontroll.')
 
 def render_autotrader_v3_fleet_preview(rows):
     st.subheader('AutoTrader v3 · Fleet')
