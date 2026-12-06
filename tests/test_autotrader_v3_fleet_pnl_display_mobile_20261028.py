@@ -71,6 +71,50 @@ def test_fleet_ui_disables_canvas_and_indicates_real_pnl_unit():
     assert "render_stable_fleet_pnl_html_v1(" in text
     assert "broker_open_pnl_for_fleet_v1(" in text
     assert "account_currency_v1(" in text
-    assert "beløp, ikke prosent" in text
-    assert "urealisert" in text
+    assert "Urealisert beløp i verifisert kontovaluta" in text
     assert "uavklart enhet" in text
+
+
+def test_pnl_loads_only_on_request_and_discards_old_scope(monkeypatch):
+    from unittest.mock import Mock, call
+
+    from streamlit.testing.v1 import AppTest
+    import autotrader_v3_fleet_ui_v1 as fleet
+
+    broker = Mock()
+    broker.accounts.return_value = [{'AccountId': 'A', 'Currency': 'NOK'}]
+    broker.net_positions_exact.side_effect = [(), RuntimeError('Saxo unavailable')]
+    client = Mock(return_value=broker)
+    monkeypatch.setattr(fleet, 'configured_live_pilot_client_v3', client)
+
+    def page():
+        from types import SimpleNamespace
+
+        import streamlit as st
+        from autotrader_v3_fleet_ui_v1 import render_v3_fleet_pnl_v1
+
+        uic = st.selectbox('Instrument', [42, 99])
+        render_v3_fleet_pnl_v1([
+            SimpleNamespace(account_id='A', uic=uic, asset_type='CfdOnIndex', market_name='Index'),
+            SimpleNamespace(account_id='B', uic=uic, asset_type='CfdOnIndex', market_name='Index'),
+        ])
+
+    app = AppTest.from_function(page).run()
+    client.assert_not_called()
+    app.button[0].click().run()
+    assert not app.exception
+    client.assert_called_once_with()
+    broker.accounts.assert_called_once_with()
+    assert broker.net_positions_exact.call_args_list == [
+        call(account_id='A', uic=42, asset_type='CfdOnIndex'),
+        call(account_id='B', uic=42, asset_type='CfdOnIndex'),
+    ]
+    assert 'Saxo-oppslag tok' in app.caption[0].value
+    assert any('P/L utilgjengelig' in item.value for item in app.markdown)
+
+    app.run()
+    client.assert_called_once_with()
+    assert 'Saxo-oppslag tok' in app.caption[0].value
+    app.selectbox[0].select(99).run()
+    client.assert_called_once_with()
+    assert not app.caption

@@ -20,12 +20,14 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
     controls = Mock()
     ai_settings = Mock()
     guards = Mock(return_value={'state': 'UNKNOWN'})
+    broker = Mock(side_effect=AssertionError('Fleet summary must not contact Saxo for P/L'))
     config = SimpleNamespace(strategy_key='s', timeframe='1m', regime_timeframe='5m', modifiers=())
     status = {item.instance_id: ('RUNNING', '') for item in instances}
     readings = {
         'st': ui,
         'bootstrap_v3_instances_from_enrollments_v1': lambda: instances,
-        'configured_live_pilot_client_v3': lambda: None,
+        'configured_live_pilot_client_v3': broker,
+        'render_v3_fleet_pnl_v1': Mock(),
         'load_autotrader_config_v3': lambda _: config,
         'load_execution_policy_v3': lambda _: None,
         'authority_state_v3': lambda _: SimpleNamespace(live_armed=False, sim_armed=False),
@@ -41,6 +43,7 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
         monkeypatch.setattr(fleet, name, value)
 
     fleet.render_v3_fleet_management_v1()
+    broker.assert_not_called()
 
     if open_instance is None:
         controls.assert_not_called()

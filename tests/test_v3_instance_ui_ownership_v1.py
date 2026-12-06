@@ -51,5 +51,5 @@ def test_instance_ui_shows_persisted_active_identity_and_explicit_unsaved_select
     assert "Valgt, ikke lagret:" in shared
     assert "LIVE PÅ · {account_title} · {active_label}" in shared
     assert "Slå LIVE av · behold posisjon" in shared
-    assert "account_title=account_name or item.account_id" in fleet
+    assert "{item.account_id} · {item.market_name}" in fleet
     assert "strategy_display_label_v3" in fleet
