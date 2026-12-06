@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -221,14 +222,21 @@ def pilot_status_from_snapshot_v1(
     )
 
 
-def load_pilot_status_v1(pilot_key: str) -> PilotStatusV1:
-    snapshot = load_pilot_equity_v2(pilot_key=str(pilot_key))
-    lineage = capital_lineage_pilot_keys_v1(snapshot.pilot_key)
-    original_seed, original_currency = _original_seed_v1(lineage, snapshot)
+def load_pilot_status_v1(pilot_key: str, *, phase=nullcontext) -> PilotStatusV1:
+    with phase('Egenkapital'):
+        snapshot = load_pilot_equity_v2(pilot_key=str(pilot_key))
+    with phase('Kapitalkohorter'):
+        lineage = capital_lineage_pilot_keys_v1(snapshot.pilot_key)
+        if lineage == (snapshot.pilot_key,):
+            original_seed, original_currency = snapshot.seed_capital, snapshot.currency
+        else:
+            original_seed, original_currency = _original_seed_v1(lineage, snapshot)
     if original_currency.upper() != snapshot.currency.upper():
         raise ValueError("capital lineage changed currency")
-    closed_trades, wins, losses, breakeven = _trade_counts_v1(lineage)
-    amount, budget, margin, notional, status, updated_at = _latest_open_v1(snapshot.pilot_key)
+    with phase('Avsluttede handler'):
+        closed_trades, wins, losses, breakeven = _trade_counts_v1(lineage)
+    with phase('Siste OPEN-forsøk'):
+        amount, budget, margin, notional, status, updated_at = _latest_open_v1(snapshot.pilot_key)
     return pilot_status_from_snapshot_v1(
         snapshot,
         original_seed_capital=original_seed,
