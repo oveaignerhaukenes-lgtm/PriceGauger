@@ -12,6 +12,7 @@
 
 ## 2026-12-06 · TradingDesk handelskart
 
+- AutoManager defers P/L/history and the instance creator's remote reads until requested. SIM has a single entry point under the existing Strategy Lab section. The initial account view reuses the active enrollment list within one render, while existing order controls still resolve fresh state independently. The timing panel separates Saxo account/position reads from registry and strategy reads.
 - Price chart, Handelskart and timing diagnostics start before optional analysis/Companion and AutoManager. Both heavy workspaces load on demand. Opening them preserves their existing controls and refresh settings, and measures their server phases separately.
 - `tradingdesk_v3_trade_charts_v1.py` owns on-demand V3 instance charts under the TradingDesk live chart, scoped to the selected canonical instrument. Instance controls retain AI Manager settings. The main chart uses manual Saxo markers, comparison series from the selected instruments, and browser-local trend lines. Handelskart refreshes independently on demand. Trade history is instance-scoped and can include previous strategies on that instance.
 

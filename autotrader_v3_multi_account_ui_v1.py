@@ -37,13 +37,16 @@ def render_v3_instance_creator_v1(
     pending_tab_key=None,
 ):
     """Render the canonical V3 instance creator from fleet or TradingDesk."""
+    creator = st.popover('＋ Ny V3-instans', key=f'{key_prefix}:popover', on_change='rerun')
+    if not creator.open:
+        return None
     instances=bootstrap_v3_instances_from_enrollments_v1()
     broker=configured_live_pilot_client_v3()
     account_rows=_account_rows_v1(broker)
     bindings=load_available_v3_instrument_bindings_v1()
     binding_by_key={item.key:item for item in bindings}
 
-    with st.popover('＋ Ny V3-instans'):
+    with creator:
         if broker is None:
             st.warning('Saxo LIVE er ikke tilgjengelig; kan ikke hente kontoer.')
             return None

@@ -8,7 +8,7 @@ def test_tradingdesk_renders_automanager_in_main_chart_pane_not_right_controls()
     assert 'CONTROLS_WIDTH_STATE_KEY = "tradingdesk-controls-width-pct"' in source
     assert "def _render_automanager_workspace()" in source
     assert "render_tradingdesk_automanage_panel_v2(context, auto_refresh=auto_refresh)" in source
-    assert "render_tradingdesk_automanage_pnl_chart_v2(context, observations=observations, auto_refresh=auto_refresh)" in source
+    assert "context, observations=observations, auto_refresh=auto_refresh, include_sim_lab=False," in source
     assert "with chart_column:" in source
 
 
@@ -111,7 +111,7 @@ def test_bottom_chart_still_exposes_engine_provenance_and_next_status():
     assert "Hendelser og neste status" in activity
     assert "Status nå:" in activity
     assert "Neste:" in activity
-    assert "render_tradingdesk_automanage_pnl_chart_v2(context, observations=observations, auto_refresh=auto_refresh)" in page_source
+    assert "context, observations=observations, auto_refresh=auto_refresh, include_sim_lab=False," in page_source
 
 
 def test_advanced_execution_gate_remains_available_but_is_not_primary_simple_core():
