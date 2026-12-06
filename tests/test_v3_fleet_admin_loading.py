@@ -43,14 +43,17 @@ def test_fleet_only_loads_open_controls_and_checks_closed_order_guards(monkeypat
     }
     for name, value in readings.items():
         monkeypatch.setattr(fleet, name, value)
+    monkeypatch.setattr(fleet, '_render_instance_management_v1',
+                        fleet._render_instance_management_v1.__wrapped__)
 
     fleet.render_v3_fleet_management_v1()
     broker.assert_not_called()
     history = ui.session_state['pg:ui-latency-v1']
-    phases, workload = next(iter(history.values()))[0]
+    phases, workload = history['V3 · administrasjon' if open_instance else 'V3 · oversikt'][0]
     assert workload == {'Instanser': 2, 'Åpne_paneler': int(open_instance is not None)}
     assert phases['Ordrediagnostikk'][1] == 2
-    assert phases['Ordrelåser'][1] == 2 - workload['Åpne_paneler']
+    assert phases['Instanspaneler og ordrelåser'][1] == 2
+    assert ('V3 · ett administrasjonspanel' in history) == bool(open_instance)
     assert 'Saxo-posisjoner' not in phases
 
     if open_instance is None:
