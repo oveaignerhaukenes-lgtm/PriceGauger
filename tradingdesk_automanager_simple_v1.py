@@ -67,6 +67,7 @@ from autotrader_v3_instance_registry_v1 import load_v3_instances_v1
 from autotrader_engine_account_ownership_v1 import EngineAccountOwnershipV1
 from tradingdesk_account_controller_v3 import account_controller_truth_v1
 from database import connect
+from ui_latency_v1 import UiLatency
 
 
 def _account_info(client, account_id: str) -> tuple[str, str]:
@@ -84,10 +85,15 @@ def _account_info(client, account_id: str) -> tuple[str, str]:
     raise RuntimeError("could not resolve Saxo account")
 
 
-def _active_live_for_context_v1(context: TradingDeskV2Context, *, account_id: str | None = None) -> StrategyEnrollmentV2 | None:
+def _active_live_for_context_v1(
+    context: TradingDeskV2Context, *, account_id: str | None = None,
+    active_enrollments: tuple[StrategyEnrollmentV2, ...] | None = None,
+) -> StrategyEnrollmentV2 | None:
+    if active_enrollments is None:
+        active_enrollments = load_active_strategy_enrollments_v2()
     matches = tuple(
         item
-        for item in load_active_strategy_enrollments_v2()
+        for item in active_enrollments
         if item.execution_mode == EXECUTION_MODE_LIVE
         and item.enabled
         and (account_id is None or item.account_id == account_id)
@@ -406,13 +412,14 @@ def render_tradingdesk_automanager_simple_v1(
     context: TradingDeskV2Context,
 ) -> tuple[PositionObservationV2, ...] | None:
     """Render independent account-bound V2/V3 panels, never a motor switch."""
-    client = configured_client()
+    timing = UiLatency()
+    client = timing.call('Saxo-klient', configured_client)
     if client is None or client.base_url.rstrip("/").lower() != LIVE_BASE_URL.lower():
         st.info("Saxo LIVE er ikke tilgjengelig.")
         return None
     st.markdown("**Posisjon og AutoTrade · separate motorer**")
     try:
-        accounts_payload = client._get("port/v1/accounts/me")
+        accounts_payload = timing.call('Saxo-kontoer', client._get, "port/v1/accounts/me")
         accounts = tuple(
             (str(row.get("AccountId") or "").strip(), str(row.get("Currency") or "").strip(),
              str(row.get("DisplayName") or row.get("AccountName") or row.get("Name") or row.get("AccountId") or "").strip())
@@ -421,12 +428,12 @@ def render_tradingdesk_automanager_simple_v1(
         )
         if not accounts:
             raise RuntimeError("Saxo returnerte ingen tilgjengelige kontoer")
-        observations = _position_observations_v2(client)
-        active_enrollments = tuple(item for item in load_active_strategy_enrollments_v2()
+        observations = timing.call('Saxo-posisjoner', _position_observations_v2, client)
+        active_enrollments = tuple(item for item in timing.call('Aktive strategier', load_active_strategy_enrollments_v2)
                                    if item.execution_mode == EXECUTION_MODE_LIVE and item.enabled)
         # Old pg_v2 enrollments cannot determine whether a V3 account is free.
         # The canonical enabled V3 registry and exact execution ownership do.
-        registered_instances=load_v3_instances_v1()
+        registered_instances=timing.call('V3-register', load_v3_instances_v1)
         # One read-only ownership SELECT per page render (not one DDL + SELECT
         # per Saxo account). Failure blocks the whole panel, not free fallback.
         with connect() as db:
@@ -442,7 +449,8 @@ def render_tradingdesk_automanager_simple_v1(
         account_truth=account_controller_truth_v1(
             (aid for aid, _, _ in accounts),instances=registered_instances,
             owners=owners,enrollments=active_enrollments)
-        enrollments = {account_id: _active_live_for_context_v1(context, account_id=account_id)
+        enrollments = {account_id: _active_live_for_context_v1(
+                           context, account_id=account_id, active_enrollments=active_enrollments)
                        for account_id, _, _ in accounts}
     except Exception as exc:
         st.warning(f"AutoManager kunne ikke lese LIVE-state: {exc}")
@@ -518,6 +526,7 @@ def render_tradingdesk_automanager_simple_v1(
         for engine_key in (ENGINE_V2, ENGINE_V3)
     }
     st.session_state[f"td-active-account:{context.market_id}"] = selected_by_engine.get("V3") or selected_by_engine.get("V2")
+    timing.record(st.session_state, 'AutoManager · konto og posisjon', Kontoer=len(accounts), Posisjoner=len(observations))
     return observations
 
 

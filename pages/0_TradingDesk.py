@@ -729,8 +729,11 @@ def _render_automanager_workspace() -> None:
     with st.container(border=True):
         with timing.phase('Posisjoner og kontroller'):
             observations = render_tradingdesk_automanage_panel_v2(context, auto_refresh=auto_refresh)
-    with timing.phase('PnL og strategivisning'):
-        render_tradingdesk_automanage_pnl_chart_v2(context, observations=observations, auto_refresh=auto_refresh)
+    if st.toggle('Vis AutoManager P/L og historikk', key='tradingdesk:show-manager-history'):
+        with timing.phase('PnL og strategivisning'):
+            render_tradingdesk_automanage_pnl_chart_v2(
+                context, observations=observations, auto_refresh=auto_refresh, include_sim_lab=False,
+            )
     timing.record(st.session_state, 'TradingDesk · AutoManager')
 
 

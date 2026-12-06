@@ -28,7 +28,8 @@ def test_tradingdesk_exposes_v3_creator_and_shared_remove_control():
     creator=Path('autotrader_v3_multi_account_ui_v1.py').read_text()
     shared=Path('autotrader_v3_instance_controls_ui_v1.py').read_text()
     assert 'render_v3_instance_creator_v1(' in desk
-    assert "with st.popover('＋ Ny V3-instans')" in creator
+    assert "st.popover('＋ Ny V3-instans'" in creator
+    assert "if not creator.open:" in creator
     assert "'Fjern fra AutoTrader'" in shared
 
 
