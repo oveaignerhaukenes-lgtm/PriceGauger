@@ -2,6 +2,10 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-06 · TradingDesk handelskart
+
+- `tradingdesk_v3_trade_charts_v1.py` owns on-demand V3 instance charts under the TradingDesk live chart, scoped to the selected canonical instrument. Instance controls retain AI Manager settings. The main chart uses manual Saxo markers, comparison series from the selected instruments, and browser-local trend lines. Handelskart refreshes independently on demand. Trade history is instance-scoped and can include previous strategies on that instance.
+
 ## 2026-12-04 · Non-destructive V3 consolidation
 
 - User intends to download a local database copy and start fresh; database/volume/retention changes excluded from this round. Last measured volume 18.99/20 GB, urgent backup and capacity review. Do not reset active account/order truth, change LIVE config or remove evidence. All five PG services confirmed SUCCESS on 1bb80282 before cleanup.

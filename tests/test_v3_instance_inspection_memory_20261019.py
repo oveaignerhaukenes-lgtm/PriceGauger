@@ -142,14 +142,16 @@ def test_ai_memory_is_immutable_causal_and_account_scoped(tmp_path):
                                  "action":"MARKET_BUY"})
 
 
-def test_control_surfaces_share_lazy_per_instance_panel_without_saxo_mutation():
+def test_trade_charts_are_separate_from_shared_instance_ai_settings():
     fleet=Path("autotrader_v3_fleet_ui_v1.py").read_text()
     desk=Path("tradingdesk_automanage_panel_v2.py").read_text()
     panel=Path("autotrader_v3_instance_inspection_v1.py").read_text()
-    assert "render_v3_instance_inspection_v1(item,key_prefix='fleet')" in fleet
-    assert 'render_v3_instance_inspection_v1(by_id[selected],key_prefix="tradingdesk")' in desk
-    assert 'st.toggle("Vis handelskart, MACD, Stochastic og AI-minne"' in panel
-    assert 'if not st.toggle(' in panel and 'return' in panel
+    charts=Path("tradingdesk_v3_trade_charts_v1.py").read_text()
+    assert "render_v3_instance_inspection_v1" not in fleet + desk
+    assert "render_v3_instance_ai_settings_v1(item,key_prefix='fleet')" in fleet
+    assert 'render_v3_instance_ai_settings_v1(by_id[selected],key_prefix="tradingdesk")' in desk
+    assert 'if panel.open:' in charts
+    assert 'render_v3_instance_inspection_v1(instance, config=config,' in charts
     for forbidden in ("place_order(", "set_live_enabled_v3(", "_post(",
                       "send_order(", "cancel_order("):
         assert forbidden not in panel
