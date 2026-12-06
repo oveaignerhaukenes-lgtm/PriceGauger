@@ -399,7 +399,8 @@ def _load_trade_markers() -> tuple:
 
 
 def _render_v2_analysis(*, include_companion: bool = True) -> None:
-    context = _load_active_context()
+    timing = UiLatency()
+    context = timing.call('Hent analysegrunnlag', _load_active_context)
     if context is None:
         st.info("V2-workspace er ikke tilgjengelig for valgt marked/horizon.")
         return
@@ -429,7 +430,8 @@ def _render_v2_analysis(*, include_companion: bool = True) -> None:
         st.warning(f"V2 analysis health: {context.health.status} · {context.health.detail}")
 
     if include_companion:
-        render_companion_panel_v2(view)
+        timing.call('Companion', render_companion_panel_v2, view)
+    timing.record(st.session_state, 'TradingDesk · analyse')
 
 
 def _render_v2_analysis_snapshot() -> None:
@@ -702,7 +704,8 @@ def _refresh_live_chart_data() -> None:
 
 
 def _render_automanager_workspace() -> None:
-    context = _load_active_context()
+    timing = UiLatency()
+    context = timing.call('Hent AutoManager-grunnlag', _load_active_context)
     st.divider()
     header_left, header_right = st.columns([5, 1])
     with header_left:
@@ -723,8 +726,11 @@ def _render_automanager_workspace() -> None:
         st.info("AutoManager venter på aktivt v2-workspace.")
         return
     with st.container(border=True):
-        observations = render_tradingdesk_automanage_panel_v2(context, auto_refresh=auto_refresh)
-    render_tradingdesk_automanage_pnl_chart_v2(context, observations=observations, auto_refresh=auto_refresh)
+        with timing.phase('Posisjoner og kontroller'):
+            observations = render_tradingdesk_automanage_panel_v2(context, auto_refresh=auto_refresh)
+    with timing.phase('PnL og strategivisning'):
+        render_tradingdesk_automanage_pnl_chart_v2(context, observations=observations, auto_refresh=auto_refresh)
+    timing.record(st.session_state, 'TradingDesk · AutoManager')
 
 
 with chart_column:
@@ -736,8 +742,11 @@ with chart_column:
     _render_live_chart()
     _refresh_live_chart_data()
     render_tradingdesk_trade_charts_v1(baseline_contexts.get(market))
-    st.fragment(run_every=f"{V2_ANALYSIS_REFRESH_SECONDS}s" if auto_refresh else None)(_render_v2_analysis)()
-    _render_automanager_workspace()
+    render_ui_latency_v1(key='tradingdesk')
+    if st.toggle("Vis analyse og Companion", key="tradingdesk:show-analysis"):
+        st.fragment(run_every=f"{V2_ANALYSIS_REFRESH_SECONDS}s" if auto_refresh else None)(_render_v2_analysis)()
+    if st.toggle("Vis AutoManager og posisjoner", key="tradingdesk:show-automanager"):
+        _render_automanager_workspace()
     # The historical SIM / Strategy Lab panel was dropped when the live chart
     # moved ahead of all timed fragments. Keep it explicitly opt-in: replaying
     # large windows during initial page load can starve the chart WebSocket.
@@ -760,4 +769,3 @@ with chart_column:
             render_tradingdesk_automanage_pnl_chart_v2(
                 baseline_context, auto_refresh=False, include_sim_lab=False,
             )
-    render_ui_latency_v1(key='tradingdesk')
