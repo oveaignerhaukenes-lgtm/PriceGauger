@@ -144,7 +144,7 @@ for item in report["markets"]:
         "Retning": first["direction"] if first else None,
         **{
             (f"{seconds} sek (bp)" if seconds < 60 else f"{seconds // 60} min (bp)"):
-            item["returns_bps"][seconds]
+            item["returns_bps"].get(seconds)
             for seconds in REPORT_HORIZONS
         },
     })
