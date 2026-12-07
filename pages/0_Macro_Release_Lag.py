@@ -16,7 +16,8 @@ from streamlit_autorefresh import st_autorefresh
 from database import connect
 from instrument_registry_v2 import list_subscribed_sources_v2
 from macro_release_lag_observer_v1 import (
-    POST_SECONDS, PRE_SECONDS, market_group, paper_followthrough, releases, study_release, utc,
+    POST_SECONDS, PRE_SECONDS, REPORT_HORIZONS, market_group, paper_followthrough,
+    releases, study_release, utc,
 )
 
 st.set_page_config(page_title="Makroslipp · Lead/Lag | PriceGauger", layout="wide")
@@ -141,14 +142,11 @@ for item in report["markets"]:
         "Gap rundt slipp (s)": item["release_gap_seconds"],
         "Første terskelbrudd (s)": first["seconds"] if first else None,
         "Retning": first["direction"] if first else None,
-        "5s (bp)": item["returns_bps"].get(5),
-        "30s (bp)": item["returns_bps"].get(30),
-        "60s (bp)": item["returns_bps"].get(60),
-        "5 min (bp)": item["returns_bps"].get(300),
-        "15 min (bp)": item["returns_bps"].get(900),
-        "30 min (bp)": item["returns_bps"].get(1800),
-        "45 min (bp)": item["returns_bps"].get(2700),
-        "60 min (bp)": item["returns_bps"].get(3600),
+        **{
+            (f"{seconds} sek (bp)" if seconds < 60 else f"{seconds // 60} min (bp)"):
+            item["returns_bps"].get(seconds)
+            for seconds in REPORT_HORIZONS
+        },
     })
 st.subheader("Første reaksjon og videre bevegelse")
 st.dataframe(pd.DataFrame(table), hide_index=True, use_container_width=True)
