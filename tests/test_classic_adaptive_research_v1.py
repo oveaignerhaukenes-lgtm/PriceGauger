@@ -9,6 +9,7 @@ import pytest
 from classic_adaptive_research_v1 import (
     ClassicProfile, MarketGate, AdaptiveConfig, _scores, decide_profile,
     fixed_replay, market_evidence, market_allows, select_profile, study,
+    classic_parity, compare_classic_parity,
 )
 from phase_resonance_gate_v01 import GateConfig
 from strategy_lab_v2_replay import ReplayCostsV2,replay_v3_strategy_v2
@@ -121,3 +122,52 @@ def test_ui_is_opt_in_and_research_has_no_live_actions():
         source=Path(name).read_text()
         for forbidden in ("place_order(","set_live_authority","save_autotrader_config","INSERT INTO"):
             assert forbidden not in source
+
+
+@pytest.mark.parametrize("gap",[False,True])
+@pytest.mark.parametrize("fixed_fee",[0.,2.])
+def test_independent_long_short_reproduce_classic_every_minute_and_fill(gap,fixed_fee):
+    data=bars(1700)
+    if gap:
+        data=data[:850]+data[853:]
+    costs=replace(COSTS,fixed_fee_nok=fixed_fee,variable_fee_bps=.7)
+    result,base,long,short=classic_parity(data,costs)
+    assert result.status=="100 % SAMSVAR",result
+    assert result.long_rounds and result.short_rounds
+    assert result.unmatched_steps==result.mismatched_minutes==result.overlap_minutes==0
+    assert result.max_inventory_delta==0
+    assert result.max_liquidation_delta<1e-6
+    assert result.max_equity_delta<1e-6
+    assert abs(result.cost_delta)<1e-6
+    assert base.points[-1].nav_nok==pytest.approx(
+        long.points[-1].nav_nok+short.points[-1].nav_nok-costs.starting_nav_nok,
+        abs=1e-6,rel=0)
+
+
+def test_parity_rejects_hidden_path_difference_even_when_final_equity_is_unchanged():
+    result,base,long,short=classic_parity(bars(),COSTS)
+    points=list(long.points)
+    points[500]=replace(points[500],nav_nok=points[500].nav_nok+1.)
+    corrupt=replace(long,points=tuple(points))
+    got=compare_classic_parity(base,corrupt,short,COSTS)
+    assert got.status=="AVVIK"
+    assert got.mismatched_minutes==1
+    assert got.max_equity_delta==pytest.approx(1.,abs=1e-6)
+    corrupt=replace(long,events=long.events[1:])
+    got=compare_classic_parity(base,corrupt,short,COSTS)
+    assert got.status=="AVVIK"
+    assert got.unmatched_steps==1
+
+
+def test_no_trades_is_not_verified_parity():
+    got,*_=classic_parity(bars(60),COSTS)
+    assert got.status=="UTILSTREKKELIG DATA"
+    got,*_=classic_parity(bars(),COSTS,start=START+timedelta(days=30))
+    assert got.status=="UTILSTREKKELIG DATA"
+
+
+def test_control_is_default_and_experiments_require_parity():
+    source=Path("classic_adaptive_ui_v1.py").read_text()
+    assert 'st.checkbox("Aktiver parameterforsøk",value=False' in source
+    assert 'if experiment and parity.status=="100 % SAMSVAR":' in source
+    assert "Kontroller Classic-paritet" in source
