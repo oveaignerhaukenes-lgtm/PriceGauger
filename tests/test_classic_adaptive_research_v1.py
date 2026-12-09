@@ -1,0 +1,123 @@
+from datetime import datetime,timedelta,timezone
+from math import sin
+from dataclasses import replace
+from types import SimpleNamespace
+from pathlib import Path
+
+import pytest
+
+from classic_adaptive_research_v1 import (
+    ClassicProfile, MarketGate, AdaptiveConfig, _scores, decide_profile,
+    fixed_replay, market_evidence, market_allows, select_profile, study,
+)
+from phase_resonance_gate_v01 import GateConfig
+from strategy_lab_v2_replay import ReplayCostsV2,replay_v3_strategy_v2
+
+START=datetime(2026,12,1,tzinfo=timezone.utc)
+COSTS=ReplayCostsV2(1.,4.,0.,0.,lot_step=1.,max_lots=3.,starting_nav_nok=1e6)
+
+
+def bars(n=850):
+    out=[]
+    for i in range(n):
+        p=26000+35*sin(i/11)+65*sin(i/43)+i*.025
+        q=p+2*sin(i)
+        out.append(SimpleNamespace(bar_time=START+timedelta(minutes=i),
+            market_name="Tech100",open=p,close=q,high=max(p,q)+1.,
+            low=min(p,q)-1.,volume=1.))
+    return tuple(out)
+
+
+def test_default_both_sides_matches_frozen_classic_replay():
+    data=bars()
+    ref=replay_v3_strategy_v2(strategy_key="macd-stoch-v2-1",
+                              bars=data,costs=COSTS,timeframe="5m")
+    got=fixed_replay(data,COSTS,ClassicProfile(),0)
+    assert ref.events
+    assert [(e.at,e.kind,e.after_lots) for e in got.events]==[
+        (e.at,e.kind,e.after_lots) for e in ref.events]
+    assert [p.nav_nok for p in got.points]==pytest.approx([p.nav_nok for p in ref.points])
+
+
+def test_long_and_short_independent_direction_and_weak_exit():
+    data=bars()
+    for side in (1,-1):
+        got=fixed_replay(data,COSTS,ClassicProfile(),side)
+        assert got.events
+        assert all(p.lots*side>=0 for p in got.points)
+    p=ClassicProfile()
+    assert decide_profile(p,(-.6,(-.5,)),1,1,COSTS)[0]==0
+    assert decide_profile(p,(.05,(.6,)),-1,-1,COSTS)[0]==0
+    assert decide_profile(p,(-.6,(-.5,)),0,1,COSTS)[0]==0
+    assert decide_profile(p,(.6,(.5,)),0,-1,COSTS)[0]==0
+
+
+def test_internal_settings_and_build_threshold():
+    p=ClassicProfile()
+    assert decide_profile(p,(.5,(.4,)),1,1,COSTS)[0]==2
+    assert decide_profile(replace(p,build=.15),(.5,(.4,)),1,1,COSTS)[0]==1
+    assert decide_profile(replace(p,confirmations=3),(.5,(.4,)),0,1,COSTS)[0]==0
+    assert decide_profile(replace(p,entry=.6),(.5,(.4,)),0,1,COSTS)[0]==0
+    with pytest.raises(ValueError):
+        ClassicProfile(entry=.1,exit=.2)
+    with pytest.raises(ValueError):
+        ClassicProfile(macd_fast=26,macd_slow=12)
+
+
+def test_market_filters_only_block_expansion_and_missing_evidence():
+    g=MarketGate(.3,.9,0.)
+    assert not market_allows(g,(.5,.95,1.),1)
+    assert market_allows(g,(.5,.95,1.),-1)
+    assert not market_allows(g,None,1)
+    assert market_allows(MarketGate(),None,1)
+    data=bars()
+    marks=market_evidence(data)
+    assert all(at>=START+timedelta(minutes=31) for at in marks)
+    strict=fixed_replay(data,COSTS,ClassicProfile(),1,
+                        market=MarketGate(min_move_bps=100.),market_marks=marks)
+    assert not strict.events
+    assert any(p.signal=="MARKET_VETO" for p in strict.points)
+
+
+def test_adaptive_retains_positive_incumbent_and_requires_positive_challenger():
+    settings=AdaptiveConfig(minimum_episodes=3,improvement=10.)
+    assert select_profile("A",{"A":(3.,3),"B":(100.,4)},settings)[0]=="A"
+    assert select_profile("A",{"A":(-20.,4),"B":(11.,3)},settings)[0]=="B"
+    assert select_profile("A",{"A":(-20.,4),"B":(100.,2)},settings)[0] is None
+    assert select_profile(None,{"A":(5.,4)},settings)[0] is None
+    assert select_profile(None,{"A":None,"B":(-5.,4)},settings)[0] is None
+
+
+def test_complete_study_is_causal_and_does_not_switch_open_positions():
+    data=bars(850)
+    manual=replace(ClassicProfile(),timeframe="3m",macd_weight=.8,
+                   macd_fast=8,macd_slow=20,macd_signal=5)
+    settings=(AdaptiveConfig(60,15,1,0.),)*2
+    markets=(MarketGate(),)*2
+    phases=(GateConfig(winners=0),)*2
+    base,full=study(data,COSTS,manual,ClassicProfile(),settings,markets,phases)
+    cutoff=START+timedelta(minutes=700)
+    _,prefix=study(data[:700],COSTS,manual,ClassicProfile(),settings,markets,phases)
+    for side in (1,-1):
+        a=full[side];b=prefix[side]
+        assert a["journal"]
+        assert tuple(j for j in a["journal"] if j["at"]<=cutoff)==b["journal"]
+        for name,run in a["lanes"].items():
+            other=b["lanes"][name]
+            assert [(p.at,p.lots) for p in run.points if p.at<=cutoff]==[
+                (p.at,p.lots) for p in other.points]
+            assert [p.nav_nok for p in run.points if p.at<=cutoff]==pytest.approx(
+                [p.nav_nok for p in other.points])
+        inv={p.at:p.lots for p in a["lanes"]["Adaptiv"].points}
+        assert all(inv[j["at"]]==0 for j in a["journal"])
+    assert full[1]["profiles"]["Egen"]!=full[-1]["profiles"]["Egen"]
+
+
+def test_ui_is_opt_in_and_research_has_no_live_actions():
+    page=Path("pages/0_Markedsfilter.py").read_text()
+    assert 'st.toggle("Classic 2.1 · adaptiv PAPER"' in page
+    assert "render_classic_adaptive_ui()" in page
+    for name in ("classic_adaptive_research_v1.py","classic_adaptive_ui_v1.py"):
+        source=Path(name).read_text()
+        for forbidden in ("place_order(","set_live_authority","save_autotrader_config","INSERT INTO"):
+            assert forbidden not in source
