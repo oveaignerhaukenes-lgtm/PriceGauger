@@ -7,7 +7,7 @@ import streamlit as st
 
 from canonical_market_bars_v2 import CanonicalMarketBarStoreV2
 from instrument_registry_v2 import list_subscribed_sources_v2
-from classic_adaptive_research_v1 import ClassicProfile, MarketGate, AdaptiveConfig, study
+from classic_adaptive_research_v1 import ClassicProfile, MarketGate, AdaptiveConfig, study, classic_parity
 from phase_resonance_gate_v01 import GateConfig, reference_marks
 from strategy_lab_v2_replay import ReplayCostsV2, MAX_FILTER_EFFECT_BARS
 
@@ -130,6 +130,8 @@ def render_classic_adaptive_ui():
         st.warning("Ingen eksakt abonnert Tech100 (Saxo UIC 4912/CfdOnIndex).")
         return
     now=datetime.now(timezone.utc).replace(second=0,microsecond=0)
+    experiment=st.checkbox("Aktiver parameterforsøk",value=False,key="classic-adaptive:experiment",
+        help="Av: låst originalprofil i begge retninger, uten filtre eller adaptiv seleksjon.")
     with st.form("classic-adaptive:form"):
         source=st.selectbox("Kanonisk instrument",sources,
             format_func=lambda x:f"{x.market_name} · {x.display_name} · UIC {x.provider_instrument_id}")
@@ -141,12 +143,16 @@ def render_classic_adaptive_ui():
         a,b=st.columns(2)
         fee=a.number_input("Ekstra gebyr per side (bps)",0.,100.,0.,.1)
         fixed=b.number_input("Fast gebyr (pkt/ordre)",0.,100.,0.,.1)
-        left,right=st.tabs(("LONG","SHORT"))
-        with left:
-            long=_controls("LONG")
-        with right:
-            short=_controls("SHORT")
-        run=st.form_submit_button("Beregn profiler, filtre og adaptiv effekt",type="primary")
+        long=short=None
+        if experiment:
+            left,right=st.tabs(("LONG","SHORT"))
+            with left:
+                long=_controls("LONG")
+            with right:
+                short=_controls("SHORT")
+        else:
+            st.caption("Kontrollmodus: original Classic 5m i begge baner. Markedsfilter, fasefilter og adaptiv seleksjon er av.")
+        run=st.form_submit_button("Beregn kontroll og forsøk" if experiment else "Kontroller Classic-paritet",type="primary")
     if run:
         st.session_state.pop("classic-adaptive:report",None)
         try:
@@ -154,18 +160,25 @@ def render_classic_adaptive_ui():
             start=datetime.combine(end_day-timedelta(days=days-1),datetime.min.time(),tzinfo=timezone.utc)
             if end<=start:
                 raise ValueError("perioden har ikke startet")
-            lp,sp=[ClassicProfile(**x["profile"]) for x in (long,short)]
-            markets=tuple(MarketGate(**x["market"]) for x in (long,short))
-            phases=tuple(GateConfig(**x["phase"]) for x in (long,short))
-            adaptive=tuple(AdaptiveConfig(**x["adaptive"]) for x in (long,short))
             costs=ReplayCostsV2(1.,spread,fee,fixed,lot_step=1.,max_lots=float(max_lots),
                                 starting_nav_nok=1e6,source="CLASSIC_ADAPTIVE_NORMALIZED")
             bars=CanonicalMarketBarStoreV2().load_instrument_range(
                 instrument_id=int(source.instrument_id),start=start-timedelta(days=1),
                 end=end-timedelta(minutes=1),limit=MAX_FILTER_EFFECT_BARS+1)
-            with st.spinner("Uavhengig historisk PAPER-replay"):
-                base,reports=study(bars,costs,lp,sp,adaptive,markets,phases)
-            st.session_state["classic-adaptive:report"]=(start,end,costs,base,reports,len(bars),long,short)
+            with st.spinner("Tre uavhengige Classic-kontrollbaner"):
+                parity,base,control_long,control_short=classic_parity(bars,costs,start=start,end=end)
+            reports=None
+            st.session_state["classic-adaptive:report"]=(start,end,costs,base,reports,len(bars),long,short,
+                parity,control_long,control_short)
+            if experiment and parity.status=="100 % SAMSVAR":
+                lp,sp=[ClassicProfile(**x["profile"]) for x in (long,short)]
+                markets=tuple(MarketGate(**x["market"]) for x in (long,short))
+                phases=tuple(GateConfig(**x["phase"]) for x in (long,short))
+                adaptive=tuple(AdaptiveConfig(**x["adaptive"]) for x in (long,short))
+                with st.spinner("Uavhengig historisk PAPER-replay"):
+                    base,reports=study(bars,costs,lp,sp,adaptive,markets,phases)
+                st.session_state["classic-adaptive:report"]=(start,end,costs,base,reports,len(bars),long,short,
+                    parity,control_long,control_short)
         except ValueError as exc:
             st.warning("Replay ikke fullført: "+str(exc))
         except Exception as exc:
@@ -173,16 +186,41 @@ def render_classic_adaptive_ui():
     saved=st.session_state.get("classic-adaptive:report")
     if saved is None:
         return
-    start,end,costs,base,reports,count,long_saved,short_saved=saved
+    if len(saved)!=11:
+        st.info("Beregn kontrollen på nytt med den nye paritetstesten.")
+        return
+    start,end,costs,base,reports,count,long_saved,short_saved,parity,control_long,control_short=saved
     st.caption(f"Sist beregnet: {start:%d.%m %H:%M}–{end:%d.%m %H:%M} UTC · "
         f"{count} 1m-barer inkl. oppvarming. Parametere i rapporten gjelder siste beregning.")
     st.caption("Normerte punkter per tranche, estimert spread/gebyr og sluttlikvidasjonsmarkering. "
         "Ingen finansiering, FX, faktiske fills eller historisk BBO-Impulse Exit. "
         "GAP_FLAT er en modellantakelse. Barer kan være etterrevidert. "
         "Oppvarmingens P/L utelates, men posisjoner kan videreføres.")
-    series=_series(base,costs,start,end)
-    if len(series)>1:
-        st.metric("Original Classic 2.1 · begge retninger",f"{series.iloc[-1]-series.iloc[0]:+.2f} pkt")
+    st.markdown("**Kontroll · original mot LONG + SHORT**")
+    if parity.status=="100 % SAMSVAR":
+        st.success("100 % samsvar på alle observerte minuttpunkter og ordresteg.")
+    elif parity.status=="AVVIK":
+        st.error("AVVIK: parameterforsøket er sperret.")
+    else:
+        st.warning("Utilstrekkelig kontrollgrunnlag: krever avsluttet handel i begge retninger i måleperioden.")
+    control=pd.DataFrame({"Original 2.1":_series(base,costs,start,end),
+        "LONG":_series(control_long,costs,start,end),
+        "SHORT":_series(control_short,costs,start,end)}).dropna()
+    if len(control)>1:
+        control=control-control.iloc[0]
+        control["LONG + SHORT"]=control["LONG"]+control["SHORT"]
+        cols=st.columns(3)
+        for c,name in zip(cols,("Original 2.1","LONG + SHORT","LONG")):
+            c.metric(name,f"{control[name].iloc[-1]:+.2f} pkt")
+        st.metric("SHORT",f"{control['SHORT'].iloc[-1]:+.2f} pkt")
+        st.line_chart(control[["Original 2.1","LONG + SHORT"]])
+        st.line_chart(control[["LONG","SHORT"]])
+        st.caption("De to øverste kurvene skal ligge helt oppå hverandre. Startkapital er trukket fra hver bane før summering.")
+    st.dataframe([asdict(parity)],hide_index=True)
+    st.caption("Paritet kontrollerer også oppvarmingsperioden. Avkastningsgrafene viser valgt måleperiode. "
+        "100 % gjelder denne historiske replaymodellen, ikke bekreftede LIVE-fills.")
+    if reports is None:
+        return
     st.caption("LONG og SHORT har hver sitt eksponeringsmaksimum og skal ikke summeres "
                "som én konto eller sammenlignes med originalen som lik kapitalrisiko.")
     tabs=st.tabs(("LONG · resultater","SHORT · resultater"))
@@ -194,5 +232,5 @@ def render_classic_adaptive_ui():
                 exports[name]={"summary":result[0],"evaluations":result[1]}
     st.download_button("Eksporter resultater og parameterlogg",
         json.dumps({"settings":{"LONG":long_saved,"SHORT":short_saved},
-                    "results":exports},default=str,ensure_ascii=False,indent=2),
+                    "parity":asdict(parity),"results":exports},default=str,ensure_ascii=False,indent=2),
         "classic-adaptive-paper.json","application/json")
