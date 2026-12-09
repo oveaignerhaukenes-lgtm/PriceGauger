@@ -122,6 +122,14 @@ STRATEGIES_V3 = (
         "macd-stoch-v2-1", True,
     ),
     StrategySpecV3(
+        "macd-stoch-v21-classic-long-flat-v1", "Classic 2.1 · LONG/FLAT",
+        "Original Classic 2.1 med kun LONG/FLAT. Ingen adaptiv justering eller separat R/E-logikk. Velg 5m for kontroll mot C. Separat arming.",
+        "macd-stoch-v21-classic-long-flat-v1", True),
+    StrategySpecV3(
+        "macd-stoch-v21-classic-short-flat-v1", "Classic 2.1 · SHORT/FLAT",
+        "Original Classic 2.1 med kun SHORT/FLAT. Ingen adaptiv justering eller separat R/E-logikk. Velg 5m for kontroll mot C. Separat arming.",
+        "macd-stoch-v21-classic-short-flat-v1", True),
+    StrategySpecV3(
         "macd-stoch-v21-r-long-flat-v1", "MACD–Stoch 2.1 · Long/Flat R/E",
         "Uendret V2.1 MACD+Stoch på valgt inngangsperiode (S), "
         "MACD på separat utgangsperiode (E) lukker ved bearish histogram, "
