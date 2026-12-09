@@ -7,7 +7,7 @@ No broker, account, config or database writes.
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from math import isfinite, tanh
-from collections import deque
+from collections import Counter, deque
 
 from autotrader_v3_macd_stoch_v1 import stochastic_kd_v3
 from autotrader_v3_macd_stoch_v2 import _atr_price_points
@@ -118,7 +118,7 @@ def _scores(bars, profile):
             if atr is not None and kd is not None and isfinite(hist[at]):
                 a=tanh(profile.atr_multiplier*hist[at]/atr)
                 b=tanh((kd[2]-kd[3])/profile.stoch_scale)
-                score=profile.macd_weight*a+(1-profile.macd_weight)*b
+                score=profile.macd_weight*a+(0.30 if profile.macd_weight==.70 else 1-profile.macd_weight)*b
                 if not isfinite(score):
                     score=None
             out[at]=(score,tuple(previous))
@@ -302,3 +302,86 @@ def study(bars,costs,long_profile,short_profile,settings,markets,phase_configs):
         reports[side]=dict(profiles=profiles,lanes={**lanes,"Markedsfilter":market_lane,
             "Fasefilter":phase_lane,"Adaptiv":adaptive},journal=journal)
     return base,reports
+
+
+@dataclass(frozen=True)
+class ClassicParity:
+    status: str
+    compared_minutes: int
+    original_steps: int
+    split_steps: int
+    long_rounds: int
+    short_rounds: int
+    unmatched_steps: int
+    mismatched_minutes: int
+    overlap_minutes: int
+    max_inventory_delta: float
+    max_equity_delta: float
+    max_liquidation_delta: float
+    cost_delta: float
+
+
+def compare_classic_parity(base,long,short,costs,*,start=None,end=None):
+    """Compare genuinely independent ledgers, including warmup.
+
+    The date boundary only determines whether BOTH directions completed a
+    trade in the selected measurement period. Every observed minute and
+    execution step (including synthetic gap exits) must match across the
+    entire replay. Equal terminal P/L alone is not evidence of parity.
+    """
+    def signature(e):
+        return (e.at,e.kind,round(e.prior_lots,9),round(e.after_lots,9),
+                round(e.price,8),round(e.cost_nok,8))
+    a=Counter(signature(e) for e in base.events)
+    b=Counter(signature(e) for e in (*long.events,*short.events))
+    unmatched=sum((a-b).values())+sum((b-a).values())
+    point_maps=[{p.at:p for p in run.points} for run in (base,long,short)]
+    liquid_maps=[{m.at:m.equity for m in reference_marks(run,costs)}
+                 for run in (base,long,short)]
+    times=set.union(*(set(m) for m in point_maps))
+    common=set.intersection(*(set(m) for m in point_maps))
+    mismatched=len(times-common)
+    overlap=0
+    inventory_delta=equity_delta=liquidation_delta=0.
+    seed=costs.starting_nav_nok
+    normalized_scale=costs.point_value_nok*costs.lot_step
+    for at in common:
+        p,l,s=(m[at] for m in point_maps)
+        inv=abs(p.lots-l.lots-s.lots)
+        nav=abs(p.nav_nok-l.nav_nok-s.nav_nok+seed)/normalized_scale
+        liq=abs(liquid_maps[0][at]-liquid_maps[1][at]-liquid_maps[2][at]
+                +seed/normalized_scale)
+        invalid_direction=l.lots<0 or s.lots>0
+        simultaneous=bool(l.lots and s.lots)
+        overlap+=int(simultaneous)
+        inventory_delta=max(inventory_delta,inv)
+        equity_delta=max(equity_delta,nav)
+        liquidation_delta=max(liquidation_delta,liq)
+        if (inv>1e-9 or nav>1e-6 or liq>1e-6 or invalid_direction or simultaneous
+                or p.price!=l.price or p.price!=s.price):
+            mismatched+=1
+    cost_delta=base.total_cost_nok-long.total_cost_nok-short.total_cost_nok
+    def rounds(run):
+        return sum(e.kind=="CLOSE" and (start is None or e.at>=start)
+                   and (end is None or e.at<end) for e in run.events)
+    lr,sr=rounds(long),rounds(short)
+    if unmatched or mismatched or abs(cost_delta)>1e-6:
+        status="AVVIK"
+    elif not common or not lr or not sr:
+        status="UTILSTREKKELIG DATA"
+    else:
+        status="100 % SAMSVAR"
+    return ClassicParity(status,len(common),len(base.events),
+        len(long.events)+len(short.events),lr,sr,unmatched,mismatched,overlap,
+        inventory_delta,equity_delta,liquidation_delta,cost_delta)
+
+
+def classic_parity(bars,costs,*,start=None,end=None):
+    """Frozen 5m original vs 5m directional Classic, with ALL gates disabled."""
+    profile=ClassicProfile()
+    base=replay_v3_strategy_v2(strategy_key="macd-stoch-v2-1",bars=bars,
+        timeframe=profile.timeframe,costs=costs,max_bars=MAX_FILTER_EFFECT_BARS)
+    scores=_scores(bars,profile)
+    long=fixed_replay(bars,costs,profile,1,scores=scores)
+    short=fixed_replay(bars,costs,profile,-1,scores=scores)
+    return compare_classic_parity(base,long,short,costs,start=start,end=end),base,long,short
