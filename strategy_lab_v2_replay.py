@@ -26,6 +26,7 @@ from autotrader_v3_macd_histogram_peak_flip_v1 import (
 )
 from autotrader_v3_macd_stoch_v1 import macd_stoch_target_v3
 from autotrader_v3_macd_stoch_v2 import macd_stoch_v2_target_v3
+from autotrader_v3_classic_direction_v1 import (CLASSIC_DIRECTION_KEYS, LONG_CLASSIC_KEY, SHORT_CLASSIC_KEY, classic_long_target_v3, classic_short_target_v3)
 from autotrader_v3_macd_stoch_v21 import macd_stoch_v21_target_v3
 from autotrader_v3_macd_stoch_v21_split_v1 import (
     LONG_KEY_V3, SHORT_KEY_V3, SPLIT_KEYS_V3,
@@ -65,6 +66,8 @@ PURE_V3={
     "macd-stoch-v1":macd_stoch_target_v3,
     "macd-stoch-v2":macd_stoch_v2_target_v3,
     "macd-stoch-v2-1":macd_stoch_v21_target_v3,
+    LONG_CLASSIC_KEY:classic_long_target_v3,
+    SHORT_CLASSIC_KEY:classic_short_target_v3,
     LONG_KEY_V3:long_flat_target_v3,
     SHORT_KEY_V3:short_flat_target_v3,
     LONG_KEY_V2:long_flat_target_v2,
@@ -92,9 +95,9 @@ FRACTAL_BUILD=frozenset(("rhythm-build-fractal",))
 MICRO_TIMING=PRECROSS|FRACTAL_BUILD|frozenset((
     "macd-stoch-rhythm-build","rhythm-trend-1","rhythm-trend-fractal"))
 STOCH=frozenset(("macd-stoch-v1","macd-stoch-v2",
-                 "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build")) | ALL_SPLIT_KEYS_V3
+                 "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build")) | ALL_SPLIT_KEYS_V3 | CLASSIC_DIRECTION_KEYS
 TRAILING=frozenset(("macd-flip","macd","macd-stoch-v1","macd-stoch-v2",
-                    "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build","rhythm-build-fractal")) | ALL_SPLIT_KEYS_V3
+                    "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build","rhythm-build-fractal")) | ALL_SPLIT_KEYS_V3 | CLASSIC_DIRECTION_KEYS
 PERIODS={"1m":1,"2m":2,"3m":3,"5m":5,"10m":10,"15m":15,"30m":30,"1h":60}
 MIN_HISTORY=45
 MAX_BARS=3000
