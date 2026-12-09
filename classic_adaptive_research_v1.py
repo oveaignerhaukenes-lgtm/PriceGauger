@@ -8,7 +8,6 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from math import isfinite, tanh
 from collections import deque
-from bisect import bisect_right
 
 from autotrader_v3_macd_stoch_v1 import stochastic_kd_v3
 from autotrader_v3_macd_stoch_v2 import _atr_price_points
@@ -95,7 +94,7 @@ def _scores(bars, profile):
     tf=PERIODS[profile.timeframe]
     for segment in _segments(bars,max_bars=MAX_FILTER_EFFECT_BARS):
         chart=_complete_candles(segment,tf,str(segment[0].market_name))
-        if len(chart)<34:
+        if len(chart)<profile.macd_slow+profile.macd_signal-1:
             continue
         if (profile.macd_fast,profile.macd_slow,profile.macd_signal)==(12,26,9):
             hist={utc(o.closed_at):float(o.spread) for o in macd_observations_v2(
@@ -284,18 +283,22 @@ def study(bars,costs,long_profile,short_profile,settings,markets,phase_configs):
         timeframe="5m",costs=costs,max_bars=MAX_FILTER_EFFECT_BARS)
     marks=market_evidence(bars)
     reports={}
-    for side,manual,market,phase_config in zip((1,-1),(long_profile,short_profile),markets,phase_configs):
+    score_cache={}
+    for side,manual,market,phase_config,adaptive_settings in zip((1,-1),(long_profile,short_profile),markets,phase_configs,settings,strict=True):
         default=ClassicProfile()
         profiles={"Classic":default,"Egen":manual,
                   "Rask":replace(default,timeframe="2m"),
                   "Selektiv":replace(default,entry=.32,build=.05)}
-        score_maps={k:_scores(bars,p) for k,p in profiles.items()}
+        for p in profiles.values():
+            if p not in score_cache:
+                score_cache[p]=_scores(bars,p)
+        score_maps={k:score_cache[p] for k,p in profiles.items()}
         lanes={k:fixed_replay(bars,costs,p,side,scores=score_maps[k]) for k,p in profiles.items()}
         phase={m.at:m for m in gate_trace(reference_marks(lanes["Egen"],costs),phase_config)}
         market_lane=fixed_replay(bars,costs,manual,side,scores=score_maps["Egen"],
                                 market=market,market_marks=marks)
         phase_lane=fixed_replay(bars,costs,manual,side,scores=score_maps["Egen"],phase=phase)
-        adaptive,journal=adaptive_replay(bars,costs,side,profiles,score_maps,lanes,settings,market,marks)
+        adaptive,journal=adaptive_replay(bars,costs,side,profiles,score_maps,lanes,adaptive_settings,market,marks)
         reports[side]=dict(profiles=profiles,lanes={**lanes,"Markedsfilter":market_lane,
             "Fasefilter":phase_lane,"Adaptiv":adaptive},journal=journal)
     return base,reports
