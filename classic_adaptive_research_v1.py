@@ -381,7 +381,9 @@ def classic_parity(bars,costs,*,start=None,end=None):
     profile=ClassicProfile()
     base=replay_v3_strategy_v2(strategy_key="macd-stoch-v2-1",bars=bars,
         timeframe=profile.timeframe,costs=costs,max_bars=MAX_FILTER_EFFECT_BARS)
-    scores=_scores(bars,profile)
-    long=fixed_replay(bars,costs,profile,1,scores=scores)
-    short=fixed_replay(bars,costs,profile,-1,scores=scores)
+    from autotrader_v3_classic_direction_v1 import LONG_CLASSIC_KEY, SHORT_CLASSIC_KEY
+    long=replay_v3_strategy_v2(strategy_key=LONG_CLASSIC_KEY,bars=bars,
+        timeframe=profile.timeframe,costs=costs,max_bars=MAX_FILTER_EFFECT_BARS)
+    short=replay_v3_strategy_v2(strategy_key=SHORT_CLASSIC_KEY,bars=bars,
+        timeframe=profile.timeframe,costs=costs,max_bars=MAX_FILTER_EFFECT_BARS)
     return compare_classic_parity(base,long,short,costs,start=start,end=end),base,long,short
