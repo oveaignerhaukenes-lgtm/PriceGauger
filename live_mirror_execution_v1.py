@@ -16,6 +16,7 @@ from live_mirror_registry_v1 import mirror_snapshot, _stamp, _json
 from live_mirror_broker_v1 import MirrorTerms, MirrorAccount, MirrorQuote, execute_target
 from canonical_market_bars_v2 import CanonicalMarketBarStoreV2
 from autotrader_mtf_entry_shadow_v2 import closed_bars_v2, macd_observations_v2
+from autotrader_v3_classic_direction_v1 import (CLASSIC_DIRECTION_KEYS, LONG_CLASSIC_KEY, SHORT_CLASSIC_KEY, classic_long_target_v3, classic_short_target_v3)
 from autotrader_v3_macd_stoch_v21 import macd_stoch_v21_target_v3
 from autotrader_v3_macd_stoch_v21_split_v3 import (
     LONG_KEY_V3_PRICE_HIST, SHORT_KEY_V3_PRICE_HIST,
@@ -28,6 +29,8 @@ from autotrader_v3_protective_live_v1 import impulse_evidence_v3, ProtectiveEvid
 
 SUPPORTED = {
     "macd-stoch-v2-1": macd_stoch_v21_target_v3,
+    LONG_CLASSIC_KEY: classic_long_target_v3,
+    SHORT_CLASSIC_KEY: classic_short_target_v3,
     LONG_KEY_V3_PRICE_HIST: long_flat_target_v3_price_hist,
     SHORT_KEY_V3_PRICE_HIST: short_flat_target_v3_price_hist,
 }
@@ -121,7 +124,7 @@ def decide_target(cfg, account, source, closed, observations, *, now, terms, mar
               bars=closed,
               config=MacdTrailingConfigV3(tranche=terms.minimum_lots,
                                           max_inventory=terms.minimum_lots*10))
-    if key != "macd-stoch-v2-1":
+    if key not in (CLASSIC_DIRECTION_KEYS | {"macd-stoch-v2-1"}):
         args.update(source_bars=source,market_name=market,
                     regime_timeframe_minutes=60 if settings["regime_timeframe"]=="1h" else int(settings["regime_timeframe"][:-1]),
                     exit_timeframe_minutes=60 if settings["exit_timeframe"]=="1h" else int(settings["exit_timeframe"][:-1]))
