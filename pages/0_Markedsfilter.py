@@ -34,6 +34,10 @@ from market_filter_module_status_v1 import (
 st.set_page_config(page_title="Markedsfilter · PriceGauger", page_icon="🚦", layout="wide")
 render_build_badge()
 st.title("Markedsfilter og modulkart")
+if st.toggle("Classic 2.1 · adaptiv PAPER",key="classic-adaptive:open"):
+    from classic_adaptive_ui_v1 import render_classic_adaptive_ui
+    render_classic_adaptive_ui()
+    st.stop()
 st.caption(
     "Se hvilke data modulene bruker, hva de vurderer og om nye observasjoner faktisk kommer inn. "
     "Prisdata leses fra databasen – ingen Saxo-kall eller ordre. "
