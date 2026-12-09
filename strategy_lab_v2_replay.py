@@ -26,6 +26,7 @@ from autotrader_v3_macd_histogram_peak_flip_v1 import (
 )
 from autotrader_v3_macd_stoch_v1 import macd_stoch_target_v3
 from autotrader_v3_macd_stoch_v2 import macd_stoch_v2_target_v3
+from autotrader_v3_classic_direction_v1 import (CLASSIC_DIRECTION_KEYS, LONG_CLASSIC_KEY, SHORT_CLASSIC_KEY, classic_long_target_v3, classic_short_target_v3)
 from autotrader_v3_macd_stoch_v21 import macd_stoch_v21_target_v3
 from autotrader_v3_macd_stoch_v21_split_v1 import (
     LONG_KEY_V3, SHORT_KEY_V3, SPLIT_KEYS_V3,
@@ -65,6 +66,8 @@ PURE_V3={
     "macd-stoch-v1":macd_stoch_target_v3,
     "macd-stoch-v2":macd_stoch_v2_target_v3,
     "macd-stoch-v2-1":macd_stoch_v21_target_v3,
+    LONG_CLASSIC_KEY:classic_long_target_v3,
+    SHORT_CLASSIC_KEY:classic_short_target_v3,
     LONG_KEY_V3:long_flat_target_v3,
     SHORT_KEY_V3:short_flat_target_v3,
     LONG_KEY_V2:long_flat_target_v2,
@@ -92,9 +95,9 @@ FRACTAL_BUILD=frozenset(("rhythm-build-fractal",))
 MICRO_TIMING=PRECROSS|FRACTAL_BUILD|frozenset((
     "macd-stoch-rhythm-build","rhythm-trend-1","rhythm-trend-fractal"))
 STOCH=frozenset(("macd-stoch-v1","macd-stoch-v2",
-                 "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build")) | ALL_SPLIT_KEYS_V3
+                 "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build")) | ALL_SPLIT_KEYS_V3 | CLASSIC_DIRECTION_KEYS
 TRAILING=frozenset(("macd-flip","macd","macd-stoch-v1","macd-stoch-v2",
-                    "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build","rhythm-build-fractal")) | ALL_SPLIT_KEYS_V3
+                    "macd-stoch-v2-1","macd-stoch-v2-2-flip","macd-stoch-rhythm-build","rhythm-build-fractal")) | ALL_SPLIT_KEYS_V3 | CLASSIC_DIRECTION_KEYS
 PERIODS={"1m":1,"2m":2,"3m":3,"5m":5,"10m":10,"15m":15,"30m":30,"1h":60}
 MIN_HISTORY=45
 MAX_BARS=3000
@@ -274,7 +277,7 @@ def _call_strategy(key,target,obs,prev,bars,source,peak_state,config,market,regi
 def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
                           timeframe:str="2m",regime_timeframe:str="30m",
                           exit_timeframe:str="2m",entry_gate=None,decision_cache=None,
-                          max_bars:int=MAX_BARS)->ReplayResultV2:
+                          max_bars:int=MAX_BARS,classic_research_decider=None)->ReplayResultV2:
     """Full replay, no SQL. An order from candle T fills at T+1m OPEN only.
 
     A reversal first closes at the next open. Re-entry cannot fill before a
@@ -282,6 +285,8 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
     flattened at the last verified close with explicit cost, and pending
     intent is cancelled (no fictitious cross-gap profit).
     """
+    if classic_research_decider is not None and (strategy_key != 'macd-stoch-v2-1' or decision_cache is not None):
+        raise ValueError('classic research override only supports isolated Classic replay')
     if strategy_key in ALL_SPLIT_KEYS_V3 and (regime_timeframe not in PERIODS or exit_timeframe not in PERIODS):
         raise ValueError("Unsupported split V2.1 regime or exit period")
     if strategy_key not in PURE_V3:
@@ -383,7 +388,23 @@ def replay_v3_strategy_v2(*,strategy_key:str,bars:Sequence,costs:ReplayCostsV2,
             if closed in by_end:
                 most_recent=by_end[closed]
             sig="WARMUP"
-            if most_recent and (closed in signal_by_end):
+            if classic_research_decider is not None:
+                # PAPER only. A research profile sees the actual independent
+                # inventory and the completed minute, never the next open.
+                proposed=classic_research_decider(closed,position)
+                if proposed is not None:
+                    wanted,sig,reason=proposed
+                    if not isfinite(wanted):
+                        raise ValueError("invalid research target")
+                    target=round(max(-max_lots,min(max_lots,wanted))/costs.lot_step)*costs.lot_step
+                    if target*position<0:
+                        target=0.
+                    if (entry_gate is not None and abs(target)>abs(position)+1e-9
+                            and not entry_gate(closed,position,target)):
+                        target=position
+                        sig="PHASE_GATE_VETO"
+                    pending=(target,reason) if abs(target-position)>1e-9 else None
+            elif most_recent and (closed in signal_by_end):
                 obs=most_recent if strategy_key in PRECROSS else by_end.get(closed)
                 if obs is not None:
                     end_i=signal_by_end[closed]+1

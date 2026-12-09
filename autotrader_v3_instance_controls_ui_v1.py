@@ -7,6 +7,7 @@ owned by the engine instance, never by either page.
 """
 import streamlit as st
 from html import escape
+from autotrader_v3_classic_direction_v1 import CLASSIC_DIRECTION_KEYS
 from autotrader_v3_config_v1 import AutoTraderConfigV3,load_autotrader_config_v3,save_autotrader_config_v3
 from autotrader_v3_ai_live_presets_v1 import (
     AI_LIVE_PRESETS_V3,PRESETS_BY_KEY_V3,initial_selector_key_v3,
@@ -44,6 +45,8 @@ def _rhythm_selection_defaults_v3(previous_strategy: str, selected_strategy: str
     """On an explicit strategy switch, propose valid periods without mutating saved config."""
     if previous_strategy == selected_strategy:
         return {}
+    if selected_strategy in CLASSIC_DIRECTION_KEYS:
+        return {'timeframe': '5m'}
     if selected_strategy in ('macd-stoch-v21-r-long-flat-v2',
                              'macd-stoch-v21-r-short-flat-v2'):
         return {'timeframe': '1m', 'regime_timeframe': '15m', 'exit_timeframe': '2m'}
