@@ -171,3 +171,53 @@ def test_control_is_default_and_experiments_require_parity():
     assert 'st.checkbox("Aktiver parameterforsøk",value=False' in source
     assert 'if experiment and parity.status=="100 % SAMSVAR":' in source
     assert "Kontroller Classic-paritet" in source
+
+
+def test_registered_live_direction_wrappers_match_original_replay():
+    from autotrader_v3_classic_direction_v1 import LONG_CLASSIC_KEY,SHORT_CLASSIC_KEY
+    data=bars(1700)
+    for costs in (COSTS,replace(COSTS,fixed_fee_nok=2.,variable_fee_bps=.7)):
+        ref,long,short=(replay_v3_strategy_v2(strategy_key=k,bars=data,costs=costs,timeframe="5m")
+                        for k in ("macd-stoch-v2-1",LONG_CLASSIC_KEY,SHORT_CLASSIC_KEY))
+        result=compare_classic_parity(ref,long,short,costs)
+        assert result.status=="100 % SAMSVAR",result
+
+
+@pytest.mark.parametrize("side",[1,-1])
+def test_live_direction_adapter_inherits_exact_classic_and_rejects_wrong_side(side,tmp_path):
+    from autotrader_macd_dry_run_v2 import MacdObservationV2
+    from autotrader_v3_domain import TargetInventoryV3
+    from autotrader_v3_classic_direction_v1 import (
+        LONG_CLASSIC_KEY,SHORT_CLASSIC_KEY,classic_long_target_v3,classic_short_target_v3)
+    from autotrader_v3_macd_stoch_v21 import macd_stoch_v21_target_v3
+    from autotrader_v3_macd_trailing_v1 import MacdTrailingConfigV3
+    from autotrader_v3_strategy_registry_v1 import evaluate_strategy_bar_v3,strategy_adapter_v3
+    from autotrader_v3_registry_v1 import live_config_issues_v3,sim_config_issues_v3
+    from autotrader_v3_regime_gate_v1 import strategy_entry_directions_v1
+    key=LONG_CLASSIC_KEY if side>0 else SHORT_CLASSIC_KEY
+    func=classic_long_target_v3 if side>0 else classic_short_target_v3
+    data=tuple(SimpleNamespace(high=101.,low=99.,close=100.) for _ in range(40))
+    cfg=MacdTrailingConfigV3()
+    def obs(i,x):
+        return MacdObservationV2(bar_time=START+timedelta(minutes=5*i),macd=x,signal=0.)
+    def evaluate(current,now,prior):
+        return dict(current_target=TargetInventoryV3(current),observation=obs(1,now),
+                    previous_observation=obs(0,prior),bars=data,config=cfg)
+    allowed=evaluate(0.,side*1.,side*1.)
+    assert func(**allowed)==macd_stoch_v21_target_v3(**allowed)
+    assert func(**evaluate(0.,-side*1.,-side*1.)).target.amount==0
+    assert func(**evaluate(-side*.01,-side*1.,-side*1.)).target.amount==0
+    assert strategy_adapter_v3(key).live_route_enabled
+    assert strategy_entry_directions_v1(key)==(("LONG",) if side>0 else ("SHORT",))
+    for check in (live_config_issues_v3,sim_config_issues_v3):
+        assert not check(strategy_key=key,timeframe="5m",control_mode="Manuell",modifiers=())
+    db_path=str(tmp_path/"direction.db")
+    def step(i,x):
+        return evaluate_strategy_bar_v3(strategy_key=key,trader_id="direction",
+            observation=obs(i,x),bars=data,config=cfg,db_path=db_path)
+    step(0,-side)
+    assert step(1,-side).decision.target.amount==0
+    assert step(2,side).decision.target.amount==0
+    assert step(3,side).decision.target.amount==pytest.approx(side*.01)
+    assert step(3,side).decision.action=="HOLD_DUPLICATE"
+    assert step(4,-side).decision.target.amount==0
