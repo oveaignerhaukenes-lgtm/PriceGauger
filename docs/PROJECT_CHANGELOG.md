@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `48e04dfa4b1672f05e87d7b4bb9f9b9b57ede04e`
+Latest tracked main commit: `ea52a67accfe0c3fc4d0ae234c3fcc3b6ae48e3e`
 
 ## Recent main commits
 
+- 2026-12-09 [`ea52a67acc`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/ea52a67accfe0c3fc4d0ae234c3fcc3b6ae48e3e) — Classic 2.1 directional controls and isolated adaptive PAPER research (#929)
 - 2026-12-07 [`48e04dfa4b`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/48e04dfa4b1672f05e87d7b4bb9f9b9b57ede04e) — Vis makroreaksjonen fra 10 sekunder til én time (#928)
 - 2026-12-06 [`108d97195d`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/108d97195dfce525db7c5045d84e06e396c36e4d) — Observe the first hour after verified macro releases (#927)
 - 2026-12-06 [`1d3e996e2b`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/1d3e996e2b98502fdc8d90c40f0c8a0663c43187) — TradingDesk: start med instrumentregisteret og last analyse separat (#926)
@@ -46,6 +47,5 @@ Latest tracked main commit: `48e04dfa4b1672f05e87d7b4bb9f9b9b57ede04e`
 - 2026-11-24 [`be59327558`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/be59327558e8a93f10df9ed33e7c29e3e316ac0c) — V3: kortere CLOSE/REDUCE-ordrebane uten valgfri Saxo-precheck (#883)
 - 2026-11-23 [`eb490c55be`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/eb490c55be2c7ce56226d8bcb9889c402880ccf9) — PAPER: compare sideways impulse specialization and rare countertrend shocks (#878)
 - 2026-11-22 [`44225e8de4`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/44225e8de4298a28e2af13b6121948b6407f7a68) — feat(v3): add opt-in bull bear sideways regime entry gate (#880)
-- 2026-11-21 [`656086ced5`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/656086ced5c6928731a50206fcb390e0fcd5dff2) — Allow 10s Impulse Catcher entry signal age before Saxo POST (#879)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
