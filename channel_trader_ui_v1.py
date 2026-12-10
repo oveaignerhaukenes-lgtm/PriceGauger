@@ -59,6 +59,8 @@ def channel_figure(result,start,show_shadows=True):
             fill="tonexty",fillcolor=shade if not ghost and not fit else "rgba(140,150,160,0.025)",
             name=label,showlegend=False,hovertemplate=label+" v"+str(c.version)+"<br>%{y:.2f}<extra></extra>"))
     for v in result.revisions:
+        if not show_shadows:
+            continue
         # A shadow is the exact old geometry, extended up to 5 minutes after
         # adjustment for visual comparison only, never used for new decisions.
         end=v.end
