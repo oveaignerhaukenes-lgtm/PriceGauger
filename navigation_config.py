@@ -33,7 +33,7 @@ PAGE_GROUPS: dict[str, tuple[dict[str, Any], ...]] = {
     ),
     "Forskning · PAPER": (
         {"page": "pages/0_AutoTrader_V4.py", "title": "Strategiforskning · V4", "icon": "🧪", "url_path": "AutoTrader_V4"},
-        {"page": "pages/0_Strategy_Lab_V2.py", "title": "Strategilab v2", "icon": "🧪", "url_path": "Strategy_Lab_V2"},
+        {"page": "pages/0_Strategy_Lab_V2.py", "title": "AutoTrader strategier", "icon": "🧪", "url_path": "Strategy_Lab_V2"},
         {"page": "pages/0_AutoTrader_Gate_Lab.py", "title": "Trade eller FLAT · Regimelab", "icon": "🧭", "url_path": "AutoTrader_Gate_Lab"},
         {"page": "pages/0_AutoTrader_Loss_Lab.py", "title": "AutoTrader tapslab · 03:00", "icon": "🔬", "url_path": "AutoTrader_Loss_Lab"},
         {"page": "pages/0_Impulse_Catcher_Lab.py", "title": "Tech100 · Impulse Catcher", "icon": "⚡", "url_path": "Impulse_Catcher_Lab"},
