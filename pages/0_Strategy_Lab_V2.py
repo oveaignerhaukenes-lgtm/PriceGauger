@@ -31,7 +31,15 @@ from autotrader_v3_macd_stoch_v21_split_v1 import SPLIT_KEYS_V3, LONG_KEY_V3, SH
 from autotrader_v3_macd_stoch_v21_split_v3 import ALL_SPLIT_KEYS_V3,SPLIT_V2_KEYS_V3,SPLIT_V3_KEYS_V3
 
 st.set_page_config(page_title="Strategilab v2",layout="wide")
-st.title("Strategilab v2")
+st.title("AutoTrader strategier")
+if st.radio("Laboratorium",("Strategilab v2","Channel Trader"),horizontal=True,key="strategy-lab:family")=="Channel Trader":
+    from channel_trader_ui_v1 import render_channel_trader
+    render_channel_trader()
+    st.stop()
+with st.expander("Andre strategilaboratorier",expanded=False):
+    for route,label in (("pages/0_V21_Tempo_Lab.py","V2.1 Tempo-lab"),("pages/0_Impulse_Catcher_Lab.py","Impulse Catcher"),("pages/0_AutoTrader_Gate_Lab.py","Regimelab"),("pages/0_Markedsfilter.py","Classic adaptiv PAPER / Markedsfilter")):
+        st.page_link(route,label=label)
+st.subheader("Strategilab v2")
 summary_anchor = st.empty()
 st.caption(
     "Historisk replay fra samme V3-strategifunksjoner · SAXO GET-only "
