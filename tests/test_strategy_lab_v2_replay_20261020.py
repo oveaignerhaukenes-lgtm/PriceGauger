@@ -148,7 +148,9 @@ def test_ai_can_only_chat_on_explicit_button_and_not_place_trades():
     source=Path("strategy_lab_v2_replay.py").read_text()
     ai=Path("strategy_lab_v2_ai.py").read_text()
     nav=Path("navigation_config.py").read_text()
-    assert "Strategilab v2" in nav
+    assert "AutoTrader strategier" in nav
+    assert "Strategy_Lab_V2" in nav
+    assert "Strategilab v2" in page
     assert "Kontoprestasjon" in page
     assert "Eksporter komplett replay til ChatGPT" in page
     assert "Analyser valgt tidspunkt med AI" in page
