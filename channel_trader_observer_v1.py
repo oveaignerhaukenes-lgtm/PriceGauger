@@ -201,7 +201,7 @@ def observe(bars,quotes,now):
         # Invalidate a stale formation before looking at new observations.
         if active and last_bar and seen-last_bar>MINUTE+timedelta(seconds=5):
             finish(seen,price,"GAP","minute continuity lost","coverage")
-        if active:
+        if active and at>=active.version_at:
             lo,hi=active.bounds(at)
             pad=active.reference*BREAK_BPS/10000
             if (active.side>0 and price<lo-pad) or (active.side<0 and price>hi+pad):
