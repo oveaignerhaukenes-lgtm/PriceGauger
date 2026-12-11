@@ -123,6 +123,7 @@ def render_hierarchy():
         scales=st.multiselect("Vis skalaer",WINDOWS,default=[15,30],
             format_func=lambda n:f"{n} min",key="channel11:scales")
         shadows=st.checkbox("Skygger av gamle kanalversjoner",True,key="channel11:shadows")
+        renderer=st.radio("Grafmiljø",("TradingView","Plotly (reserve)"),horizontal=True,key="channel11:renderer")
         playback=st.toggle("Historisk avspilling",False,key="channel11:playback")
         if playback:
             freeze_key="channel11:freeze"
@@ -154,11 +155,17 @@ def render_hierarchy():
         chart.info("Ingen ferdige minuttbarer før valgt tidspunkt.")
         return
     with chart:
-        st.plotly_chart(hierarchy_figure(result,start,scales,shadows),use_container_width=True,
-            config=dict(scrollZoom=True,displaylogo=False,displayModeBar=False),
-            key=f"channel11:chart:{source.instrument_id}:{hours}:{playback}")
+        chart_key=f"channel11:{source.instrument_id}:{hours}:{playback}"
+        if renderer=="TradingView":
+            from channel_trader_tv_v1 import render_channel_tv
+            render_channel_tv(bars,result,start,scales,shadows,key=chart_key)
+            st.caption("1m OHLC med tidsstempel ved candle-lukking · norsk tid i grafen.")
+        else:
+            st.plotly_chart(hierarchy_figure(result,start,scales,shadows),use_container_width=True,
+                config=dict(scrollZoom=True,displaylogo=False,displayModeBar=False),
+                key=chart_key)
         st.caption("Grønn = stigende, rød = fallende. 8m prikket, 15m stiplet, "
-            "30m heltrukket, 60m langstiplet. Historiske flater viser tidligere aktive grenser; "
+            "30m heltrukket, 60m langstiplet. Trekant = etablert, diamant = justert, kryss = brudd/datagap. Historiske flater viser tidligere aktive grenser; "
             "svake skygger forlenger kun gammel geometri visuelt.")
     with overview:
         rows=active_rows(result)
