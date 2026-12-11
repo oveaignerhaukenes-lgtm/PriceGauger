@@ -3,10 +3,11 @@
 Generated from recent non-bot main commits. This is Git history only;
 it does not verify Railway deployments, Saxo fills or trading outcomes.
 
-Latest tracked main commit: `d801c3d4422d152015e9af686c59375ae64fe69b`
+Latest tracked main commit: `38b94f558e21ec4337928bf7e32482c73611a9ac`
 
 ## Recent main commits
 
+- 2026-12-11 [`38b94f558e`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/38b94f558e21ec4337928bf7e32482c73611a9ac) — Channel Trader V1.1: multiscale hierarchy and visual replay (#932)
 - 2026-12-10 [`d801c3d442`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/d801c3d4422d152015e9af686c59375ae64fe69b) — Channel Trader: visual channel observer under AutoTrader strategies (#931)
 - 2026-12-09 [`acc9a70de2`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/acc9a70de28e59e33c879eec7bafa4909c130a6e) — V3: read-only LIVE Classic A+B versus C control (#930)
 - 2026-12-09 [`ea52a67acc`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/ea52a67accfe0c3fc4d0ae234c3fcc3b6ae48e3e) — Classic 2.1 directional controls and isolated adaptive PAPER research (#929)
@@ -46,6 +47,5 @@ Latest tracked main commit: `d801c3d4422d152015e9af686c59375ae64fe69b`
 - 2026-11-25 [`5af1a7a7ab`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/5af1a7a7ab2565799d446731304b1d41e92e0d8d) — Mirror A/B: credentialed fill audit, one-sided calibration, independent Impulse Exit (#890)
 - 2026-11-25 [`5e51768118`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/5e517681185e7b0c005ea0334ba66081da7e75e1) — LIVE Mirror Lab: independent scenarios, calibration evidence, validation and evolution prototype (#888)
 - 2026-11-24 [`ff6bf18eb5`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/ff6bf18eb598297082975346e2c43ab876913bb8) — Regimefilter: direkte lagring, korrekt status og ordreteller (#886)
-- 2026-11-24 [`be59327558`](https://github.com/oveaignerhaukenes-lgtm/PriceGauger/commit/be59327558e8a93f10df9ed33e7c29e3e316ac0c) — V3: kortere CLOSE/REDUCE-ordrebane uten valgfri Saxo-precheck (#883)
 
 For priorities and decisions, read [PROJECT_STATE.md](../PROJECT_STATE.md).
