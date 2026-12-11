@@ -4,7 +4,7 @@ No trading authority. Use the V1 fit/normalization, but keep each scale alive
 independently. Refit only after checking the old adverse boundary.
 """
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from math import isfinite
 from channel_trader_observer_v1 import (
     Channel, Point, WINDOWS, MINUTE, MAX_QUOTE_DELAY, fit, qualifies, utc,
@@ -25,13 +25,11 @@ class Track:
     identity: str
     channel: Channel
     formed: Channel
-    adverse_anchor: float
-    adverse_anchor_at: object
 
 
 @dataclass(frozen=True)
 class TrackEvent:
-    at: object
+    at: datetime
     scale: int
     identity: str
     action: str
@@ -45,7 +43,7 @@ class TrackEvent:
 @dataclass(frozen=True)
 class Segment:
     track: Track
-    end: object
+    end: datetime
     reason: str
 
 
@@ -58,8 +56,8 @@ class Hierarchy:
     events: tuple
     points: tuple
     quote_count: int
-    last_quote: object
-    last_bar: object
+    last_quote: datetime|None
+    last_bar: datetime|None
 
 
 def candidate(points,reference):
@@ -94,7 +92,7 @@ def revise(track,new,at,price):
             or at-old.version_at<timedelta(minutes=max(3,track.scale//4))):
         return None
     # New geometry may use earlier formation data, but never future data.
-    if new.version_at!=at:
+    if new.version_at!=at or violated(old,at,price):
         return None
     target_slope=max(old.slope-abs(old.slope)*MAX_TURN,
                      min(old.slope+abs(old.slope)*MAX_TURN,new.slope))
@@ -171,7 +169,7 @@ def observe_hierarchy(bars,quotes,now):
     for seen,kind,at,price in stream:
         if last_bar is not None and seen-last_bar>MINUTE+timedelta(seconds=5):
             if active:
-                close_tracks(tuple(sorted(active)),seen,price,"GAP","minute continuity lost","coverage")
+                close_tracks(tuple(sorted(active)),last_bar+MINUTE+timedelta(seconds=5),history[-1].price,"GAP","minute feed stale","coverage")
         # Evaluate all tracks against their PREVIOUS version simultaneously.
         # A smaller break must not clear a surviving larger channel.
         broken=tuple(n for n,t in sorted(active.items())
@@ -203,11 +201,13 @@ def observe_hierarchy(bars,quotes,now):
             elif (n not in blocked or at>blocked[n]) and qualifies(new):
                 # Independent tracks, deterministic identity per formation.
                 identity=f"{n}m/{at.isoformat()}"
-                active[n]=Track(n,identity,new,new,adverse(new,at),at)
+                active[n]=Track(n,identity,new,new)
                 events.append(TrackEvent(at,n,identity,"FORMATION","qualified independent window",
                     price,new.side,"1m close"))
-    if active and last_bar and now-last_bar>MINUTE+timedelta(seconds=5):
-        close_tracks(tuple(sorted(active)),now,points[-1].price,"GAP","minute feed stale","coverage")
+    if last_bar and now-last_bar>MINUTE+timedelta(seconds=5):
+        if active:
+            close_tracks(tuple(sorted(active)),last_bar+MINUTE+timedelta(seconds=5),points[-1].price,"GAP","minute feed stale","coverage")
+        candidates=()
     return Hierarchy(now,tuple(t for _,t in sorted(active.items())),candidates,
         tuple(segments),tuple(events),tuple(points),len(accepted),
         accepted[-1] if accepted else None,last_bar)
