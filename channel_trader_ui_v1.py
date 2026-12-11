@@ -13,7 +13,7 @@ from channel_trader_observer_v1 import observe,utc,qualifies
 MAX_QUOTES=15000
 
 
-def load_observation(source,hours,now):
+def load_archive(source,hours,now):
     start=now-timedelta(hours=hours)
     warm=start-timedelta(minutes=60)
     bars=CanonicalMarketBarStoreV2().load_instrument_range(
@@ -27,7 +27,12 @@ def load_observation(source,hours,now):
             warm.isoformat(),now.isoformat(),now.isoformat(),MAX_QUOTES+1)).fetchall()
     if len(quotes)>MAX_QUOTES:
         raise ValueError("For mange sekundkurser; velg kortere vindu.")
-    return observe(bars,[dict(q) for q in quotes],now),start
+    return bars,[dict(q) for q in quotes],start
+
+
+def load_observation(source,hours,now):
+    bars,quotes,start=load_archive(source,hours,now)
+    return observe(bars,quotes,now),start
 
 
 def channel_figure(result,start,show_shadows=True):
@@ -91,6 +96,16 @@ def channel_figure(result,start,show_shadows=True):
 
 
 def render_channel_trader():
+    model=st.radio("Kanalmodell",("V1.1 · kanalhierarki","V1 · kontroll"),
+        horizontal=True,key="channel:model")
+    if model.startswith("V1.1"):
+        from channel_trader_ui_v11 import render_hierarchy
+        render_hierarchy()
+        return
+    render_v1()
+
+
+def render_v1():
     st.subheader("Channel Trader · observasjon v1")
     st.caption("Geometrisk strategiobservatør. Ingen ordre, manuelle kanalendringer, "
         "nye Saxo-kall eller lagring. Kanalgrensene er modellhypoteser, ikke handelssignaler som er validert.")
