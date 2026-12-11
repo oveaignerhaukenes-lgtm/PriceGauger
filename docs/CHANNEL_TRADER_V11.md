@@ -1,0 +1,11 @@
+# Channel Trader V1.1 — independent channels
+
+Path: AutoTrader strategier → Channel Trader → V1.1 (default); V1 remains selectable and unchanged in its modeling logic.
+
+Four independent 8/15/30/60-minute tracks each retain detection timestamp, identity, initial geometry and current version. A shorter break does not invalidate larger tracks. Same-direction surviving larger scales are noted at break receipt; this is not proof of geometrically nested channels. V1 qualification retained with widened 1 bp fit padding (V1 .4 bp). Break buffer .5 bp; no waiting after a valid adverse quote crossing. Closed bars form/adjust; BBO mid prices only break. Quotes must be received by cursor, source delay at most 5 s, and source not older than current version. Gaps invalidate all affected tracks; no inferred missing prices.
+
+Version pivot: after testing old boundary, candidate same sign and qualified, interval at least max(3,scale//4) minutes, slope change capped at 15% of prior slope, new width at most 125% of both prior and formation widths. Cumulative instantaneous adverse translation limited to .5 bp per identity; future projection can change with slope. Reject geometry excluding current price. Small changes ignored. These are explicit provisional research assumptions, not calibrated optimum.
+
+Price graph first; green/red direction, different line patterns by scale, active and historic envelopes, optional previous-geometry extensions after adjustment (not decisions), event markers. Default show 15/30m to reduce clutter; select all four if desired. Compact table reports all scales independently. Replay freezes archive endpoint and allows minute/second cursor; warmup anchor fixed while replaying same instrument/window. Uses archived data, canonical bars assumed available at minute close, not verified historical as-of ingestion. Re-reading revised/backfilled bars can change replay; live rolling warmup may change identity; no durable history.
+
+No DB schema or writes, new service, additional Saxo requests, live settings, trades, paper fills, P/L, manual geometry editing, or continuous monitoring. User should visually validate channel quality on actual market data before testing strategies.
