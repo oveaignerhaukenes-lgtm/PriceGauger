@@ -25,6 +25,7 @@ class Track:
     identity: str
     channel: Channel
     formed: Channel
+    retreat_used: float=0.
 
 
 @dataclass(frozen=True)
@@ -81,10 +82,10 @@ def violated(c,at,price):
 def revise(track,new,at,price):
     """Pivot at a checked minute close, bounded slope/width changes.
 
-    Never retreat more than .5 bp from the initial adverse boundary
-    extrapolated with the original slope OR the immediately previous
-    boundary at the revision time. This is intentionally conservative;
-    a flattening trend may terminate rather than bend indefinitely.
+    At the revision instant, total outward translations over the entire
+    identity may not exceed .5 bp. Slope may pivot, but the current price
+    must pass the previous boundary first. A change in future projection
+    is deliberate, not retrospective rewriting.
     Every accepted geometry is immutable and only effective from at.
     """
     old=track.channel
@@ -98,16 +99,15 @@ def revise(track,new,at,price):
                      min(old.slope+abs(old.slope)*MAX_TURN,new.slope))
     lo,hi=new.bounds(at)
     # Re-anchor at current time; keep candidate envelope vertical width.
-    # No arbitrary widening or cumulative retreat behind original anchor.
+    # No arbitrary widening or repeated outward translations.
     if hi-lo>old.width*MAX_WIDTH_RATIO or hi-lo>track.formed.width*MAX_WIDTH_RATIO:
         return None
     prev=adverse(old,at)
-    initial=adverse(track.formed,at)
-    allowance=old.reference*MAX_ADVERSE_RETREAT_BPS/10000
+    allowance=max(0.,old.reference*MAX_ADVERSE_RETREAT_BPS/10000-track.retreat_used)
     if old.side>0:
-        lo=max(lo,prev-allowance,initial-allowance)
+        lo=max(lo,prev-allowance)
     else:
-        hi=min(hi,prev+allowance,initial+allowance)
+        hi=min(hi,prev+allowance)
     if hi-lo<old.reference*PADDING_BPS_V11/10000 or not lo<=price<=hi:
         return None
     # Retain latest window statistics as diagnostics, separate from formation.
@@ -118,7 +118,8 @@ def revise(track,new,at,price):
             and abs(revised.width-old.width)<old.width*.1
             and abs(adverse(revised,at)-prev)<old.reference*.2/10000):
         return None
-    return replace(track,channel=revised)
+    retreat=max(0.,old.side*(prev-adverse(revised,at)))
+    return replace(track,channel=revised,retreat_used=track.retreat_used+retreat)
 
 
 def observe_hierarchy(bars,quotes,now):
