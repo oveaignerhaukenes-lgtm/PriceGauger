@@ -51,6 +51,7 @@ def test_every_existing_route_preserved_once():
         "pages/4_Telegram_Flow.py": "Telegram_Flow",
         "pages/8_Macro_Calendar.py": "Macro_Calendar",
         "pages/1_Saxo_OpenAPI.py": "Saxo_OpenAPI",
+        "pages/1_Datastrommer.py": "Datastrommer",
         "pages/1_Product_Browser.py": "Product_Browser",
         "pages/6_AutoTrader_POC.py": "AutoTrader_POC",
         "pages/Worker_Status.py": "Worker_Status",
@@ -84,7 +85,7 @@ def test_v3_operational_v4_research():
 
 def test_canonical_analysis_and_connections():
     assert next(p for p in PAGE_GROUPS["Analyse"] if p["title"]=="Teknisk analyse")["page"]=="pages/9_V2_Technical.py"
-    assert [p["title"] for p in PAGE_GROUPS["Tilkoblinger"]]==["Saxo","Produktbrowser"]
+    assert [p["title"] for p in PAGE_GROUPS["Tilkoblinger"]]==["Saxo","Datastrømmer","Produktbrowser"]
     assert PAGE_GROUPS["Tilkoblinger"][0]["url_path"]=="Saxo_OpenAPI"
 
 

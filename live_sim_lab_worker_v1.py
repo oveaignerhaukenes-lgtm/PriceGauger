@@ -11,6 +11,7 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
 from database import connect
+from paper_stream_control_v1 import PaperStreamGate
 from background_ai_policy_v1 import background_ai_enabled_v1
 from live_sim_lab_analyst_v1 import run_daily_analyst
 from live_sim_lab_store_v1 import process_lab_cycle, produce_daily_summary
@@ -155,7 +156,7 @@ def run_once(*, db_path="pricegauger.db", now=None):
     return evaluated
 
 
-def run_hyper_one_second_loop(*,db_path="pricegauger.db",stop_event,interval=1.0):
+def run_hyper_one_second_loop(*,db_path="pricegauger.db",stop_event,interval=1.0,gate=None):
     """Independent research thread: only durable quote readers/writers.
 
     No Saxo client, trading runtime, strategy arming, or broker API access.
@@ -164,6 +165,9 @@ def run_hyper_one_second_loop(*,db_path="pricegauger.db",stop_event,interval=1.0
     LOGGER.info("Hyper-Vigilant Stochastic PAPER loop started poll=%.1fs",interval)
     last_error=0.0
     while not stop_event.is_set():
+        if gate is not None and not gate("hyper"):
+            stop_event.wait(15.0)
+            continue
         started=time.monotonic()
         try:
             process_hyper_cycle(db_path=db_path)
@@ -189,7 +193,7 @@ def run_hyper_one_second_loop(*,db_path="pricegauger.db",stop_event,interval=1.0
         stop_event.wait(max(0.1,interval-(time.monotonic()-started)))
 
 
-def run_ai_technical_research_loop(*,db_path="pricegauger.db",stop_event,interval=5.0):
+def run_ai_technical_research_loop(*,db_path="pricegauger.db",stop_event,interval=5.0,gate=None):
     """Independent event-driven LLM PAPER researcher, no order execution.
 
     Reviews on 3m cadence, or sustained loss >60s, max 80 calls/day and
@@ -201,6 +205,9 @@ def run_ai_technical_research_loop(*,db_path="pricegauger.db",stop_event,interva
     )
     last_error=0.0
     while not stop_event.is_set():
+        if gate is not None and not gate("ai_technical"):
+            stop_event.wait(15.0)
+            continue
         started=time.monotonic()
         status="OK"
         error_type=""
@@ -231,7 +238,7 @@ def run_ai_technical_research_loop(*,db_path="pricegauger.db",stop_event,interva
         stop_event.wait(max(0.1,interval-(time.monotonic()-started)))
 
 
-def run_ai_context_pair_loop(*,db_path="pricegauger.db",stop_event,interval=60.0):
+def run_ai_context_pair_loop(*,db_path="pricegauger.db",stop_event,interval=60.0,gate=None):
     """Source-verified contextual AI review, research-only and rate-bounded.
 
     Never blocks the main 60s LAB settlement or the 1s Hyper stream.
@@ -239,6 +246,9 @@ def run_ai_context_pair_loop(*,db_path="pricegauger.db",stop_event,interval=60.0
     LOGGER.info("AI context paired PAPER reviewer started poll=%.1fs",interval)
     last_error=0.0
     while not stop_event.is_set():
+        if gate is not None and not gate("ai_context"):
+            stop_event.wait(15.0)
+            continue
         started=time.monotonic()
         try:
             done=review_selected_pairs(db_path=db_path)
@@ -259,7 +269,7 @@ def optional_paper_ai_enabled(variable: str) -> bool:
     return os.getenv(variable, "0").strip().lower() in ("1", "true", "yes", "on")
 
 
-def run_live_mirror_loop(*,db_path,stop_event,interval=2.0):
+def run_live_mirror_loop(*,db_path,stop_event,interval=2.0,gate=None):
     """Separate research loop; bounded cadence, no additional broker requests."""
     from live_mirror_registry_v1 import refresh_mirror_registry
     from live_mirror_execution_v1 import run_mirror_execution_cycle
@@ -273,6 +283,9 @@ def run_live_mirror_loop(*,db_path,stop_event,interval=2.0):
     last_pair_log=0.0
     LOGGER.info("LIVE_MIRROR research loop started")
     while not stop_event.is_set():
+        if gate is not None and not gate("mirror"):
+            stop_event.wait(15.0)
+            continue
         started=time.monotonic()
         try:
             if started>=next_reference:
@@ -310,10 +323,13 @@ def run_live_mirror_loop(*,db_path,stop_event,interval=2.0):
         stop_event.wait(max(.1,interval-(time.monotonic()-started)))
 
 
-def run_live_mirror_audit_loop(*,db_path,stop_event):
+def run_live_mirror_audit_loop(*,db_path,stop_event,gate=None):
     """Optional slow read-only audit, never on the LIVE order thread."""
     from live_mirror_audit_v1 import collect_one_audit
     while not stop_event.is_set():
+        if gate is not None and not gate("audit"):
+            stop_event.wait(15.0)
+            continue
         try:
             LOGGER.info("LIVE_MIRROR_AUDIT %s",collect_one_audit(db_path=db_path))
         except Exception as exc:
@@ -330,27 +346,28 @@ def main():
         parser.error("interval must be >= 15 seconds")
     LOGGER.info("Live-Sim Lab starting interval=%ds", args.interval)
     stop_event=threading.Event()
+    gate = PaperStreamGate(args.db)
     hyper_thread=threading.Thread(
         target=run_hyper_one_second_loop,
-        kwargs={"db_path":args.db,"stop_event":stop_event,"interval":1.0},
+        kwargs={"db_path":args.db,"stop_event":stop_event,"interval":1.0,"gate":gate},
         name="pricegauger-hyper-paper",
         daemon=True,
     )
     hyper_thread.start()
     mirror_thread=threading.Thread(target=run_live_mirror_loop,
-        kwargs={'db_path':args.db,'stop_event':stop_event},
+        kwargs={'db_path':args.db,'stop_event':stop_event,'gate':gate},
         name='pricegauger-live-mirror',daemon=True)
     mirror_thread.start()
     if os.getenv('PRICEGAUGER_MIRROR_AUDIT_ENABLED','0').strip().lower() in ('1','true','yes','on'):
         threading.Thread(target=run_live_mirror_audit_loop,
-            kwargs={'db_path':args.db,'stop_event':stop_event},
+            kwargs={'db_path':args.db,'stop_event':stop_event,'gate':gate},
             name='pricegauger-mirror-audit',daemon=True).start()
     # Costly AI PAPER experiments are explicit opt-ins. This does not affect
     # historical simulator, 1s HyperChase PAPER, or any V3 LIVE AI modifier.
     if optional_paper_ai_enabled("PRICEGAUGER_LAB_AI_TECH_ENABLED"):
         ai_thread=threading.Thread(
             target=run_ai_technical_research_loop,
-            kwargs={"db_path":args.db,"stop_event":stop_event,"interval":5.0},
+            kwargs={"db_path":args.db,"stop_event":stop_event,"interval":5.0,"gate":gate},
             name="pricegauger-ai-paper",daemon=True,
         )
         ai_thread.start()
@@ -359,7 +376,7 @@ def main():
     if optional_paper_ai_enabled("PRICEGAUGER_LAB_AI_PAIRS_ENABLED"):
         pair_thread=threading.Thread(
             target=run_ai_context_pair_loop,
-            kwargs={"db_path":args.db,"stop_event":stop_event,"interval":60.0},
+            kwargs={"db_path":args.db,"stop_event":stop_event,"interval":60.0,"gate":gate},
             name="pricegauger-ai-context-paper",daemon=True,
         )
         pair_thread.start()
@@ -368,7 +385,7 @@ def main():
     while True:
         started = time.monotonic()
         try:
-            count = run_once(db_path=args.db)
+            count = run_once(db_path=args.db) if gate("lab") else 0
             if count:
                 LOGGER.info("Lab ingested %d new shared market bars", count)
         except Exception:

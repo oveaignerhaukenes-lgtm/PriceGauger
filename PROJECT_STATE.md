@@ -2,6 +2,10 @@
 
 **Entry point for every new ChatGPT/developer session.** Read this file, then inspect fresh `main`, relevant code/tests, open PRs, CI and Railway runtime before asserting current status.
 
+## 2026-12-14 · Datastrømmer / isolated PAPER cost controls
+
+- Tilkoblinger → Datastrømmer adds an operator-controlled register for isolated PAPER/lab workloads; see [rollout and inventory](docs/DATASTROMMER_V1.md). Preserve current defaults until operator opts in; do not restrict shared/live feeds based on registry labels. No deployment, live or broker action, or savings verification at authoring.
+
 ## 2026-12-06 · Makroslipp, én times PAPER-observasjon
 
 - Rapporttabellen viser 10/30 sekunder og 1/2/3/5/10/15/30/45/60 minutter etter publisering. JSON beholder også de tidligere målepunktene.

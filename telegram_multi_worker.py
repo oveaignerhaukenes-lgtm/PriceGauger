@@ -14,6 +14,7 @@ from telegram_channel_store import TelegramChannelStore
 from telegram_flow_engine import OpenAITelegramFlowScorer
 from telegram_query_builder import TelegramSearchPlan, fetch_search_plans
 import worker as worker_module
+from paper_stream_control_v1 import PaperStreamGate
 
 
 LOGGER = logging.getLogger("pricegauger.telegram_multi_worker")
@@ -79,6 +80,7 @@ def collect_configured_search_plans(
 def run_once(
     *,
     db_path: str | Path = worker_module.DEFAULT_DB_PATH,
+    paper_gate=None,
 ):
     channel_store = TelegramChannelStore(db_path)
 
@@ -103,6 +105,7 @@ def run_once(
             channel="configured-sources",
             plans_fetcher=configured_fetcher,
             include_v3_live=False,
+            paper_gate=paper_gate,
         )
     finally:
         worker_module.OpenAITelegramFlowScorer = original_scorer
@@ -279,10 +282,11 @@ def run_forever(
         daemon=True,
     )
     ai_shadow_thread.start()
+    paper_gate = PaperStreamGate(db_path)
     while True:
         started = time.monotonic()
         try:
-            run_once(db_path=db_path)
+            run_once(db_path=db_path, paper_gate=paper_gate)
         except KeyboardInterrupt:
             raise
         except Exception as exc:

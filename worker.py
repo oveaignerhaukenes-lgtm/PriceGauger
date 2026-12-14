@@ -229,6 +229,7 @@ def run_once(
     channel: str = "Middle_East_Spectator",
     plans_fetcher: Callable[..., list[TelegramSearchPlan]] = fetch_search_plans,
     include_v3_live: bool = True,
+    paper_gate=None,
 ) -> WorkerRunSummary:
     status = AnalysisStatusStore(db_path)
     status.begin_cycle()
@@ -283,25 +284,27 @@ def run_once(
     # Migration bridge: expensive strategy replay happens once in the background, not
     # in TradingDesk. The resulting common series table is the stable interface that
     # later native/incremental producers and the Strategy Lab chart will share.
-    try:
-        materialized = materialize_strategy_series_once_v1(db_path=str(db_path))
-        if materialized.points_inserted or materialized.failed_products:
-            LOGGER.info(
-                "strategy series persisted products=%d strategies=%d inserted=%d failed=%d",
-                materialized.products,
-                materialized.strategies,
-                materialized.points_inserted,
-                materialized.failed_products,
-            )
-    except Exception as exc:
-        LOGGER.warning("strategy series materialization failed; worker continues: %s", exc, exc_info=True)
+    if paper_gate is None or paper_gate("series"):
+        try:
+            materialized = materialize_strategy_series_once_v1(db_path=str(db_path))
+            if materialized.points_inserted or materialized.failed_products:
+                LOGGER.info(
+                    "strategy series persisted products=%d strategies=%d inserted=%d failed=%d",
+                    materialized.products,
+                    materialized.strategies,
+                    materialized.points_inserted,
+                    materialized.failed_products,
+                )
+        except Exception as exc:
+            LOGGER.warning("strategy series materialization failed; worker continues: %s", exc, exc_info=True)
 
-    try:
-        v3_processed = run_v3_sim_cycle_v1(db_path=str(db_path))
-        if v3_processed:
-            LOGGER.info("v3 SIM processed canonical closed bars=%d", v3_processed)
-    except Exception as exc:
-        LOGGER.warning("v3 MACD-Trailing SIM cycle failed; worker continues: %s", exc, exc_info=True)
+    if paper_gate is None or paper_gate("v3sim"):
+        try:
+            v3_processed = run_v3_sim_cycle_v1(db_path=str(db_path))
+            if v3_processed:
+                LOGGER.info("v3 SIM processed canonical closed bars=%d", v3_processed)
+        except Exception as exc:
+            LOGGER.warning("v3 MACD-Trailing SIM cycle failed; worker continues: %s", exc, exc_info=True)
 
     if include_v3_live:
         try:
@@ -530,6 +533,8 @@ def run_forever(
         threading.Thread(target=_run_mirror_readonly_audit,
             kwargs={"db_path":db_path,"stop_event":stop_event},
             name="pricegauger-mirror-readonly-audit",daemon=True).start()
+    from paper_stream_control_v1 import PaperStreamGate
+    paper_gate = PaperStreamGate(db_path)
     while True:
         started = time.monotonic()
         try:
@@ -537,6 +542,7 @@ def run_forever(
                 db_path=db_path,
                 channel=channel,
                 include_v3_live=False,
+                paper_gate=paper_gate,
             )
         except KeyboardInterrupt:
             raise

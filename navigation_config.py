@@ -47,6 +47,7 @@ PAGE_GROUPS: dict[str, tuple[dict[str, Any], ...]] = {
     ),
     "Tilkoblinger": (
         {"page": "pages/1_Saxo_OpenAPI.py", "title": "Saxo", "icon": "🔌", "url_path": "Saxo_OpenAPI"},
+        {"page": "pages/1_Datastrommer.py", "title": "Datastrømmer", "icon": "🛰️", "url_path": "Datastrommer"},
         {"page": "pages/1_Product_Browser.py", "title": "Produktbrowser", "icon": "🧭", "url_path": "Product_Browser"},
     ),
     "Utviklerverktøy": (
